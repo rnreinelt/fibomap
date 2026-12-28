@@ -15,7 +15,7 @@ Object.keys(ASSETS).forEach(a => $('asset').add(new Option(a, a)));
 F.TFS.forEach(tf => $('tfs').insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" id="tf${tf}" ${DEFAULT_TFS.includes(tf) ? 'checked' : ''}> ${F.TF_NAME[tf]}</label>`));
 
 /* preferências e campos manuais ficam neste navegador */
-const KEYS = ['asset', 'tick', 'k', 'tolAtr', 'tol', 'tz', 'pivots', 'nz', 'fmt', 'bdays', 'react', 'range', 'ma', 'mb', 'mc', ...F.TFS.map(t => 'tf' + t)];
+const KEYS = ['asset', 'tick', 'k', 'tolAtr', 'tol', 'tz', 'pivots', 'nz', 'fmt', 'bdays', 'react', 'range', 'nl', 'ma', 'mb', 'mc', ...F.TFS.map(t => 'tf' + t)];
 const snapshot = () => Object.fromEntries(KEYS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]));
 function restore(s) { for (const k of KEYS) if (s && s[k] !== undefined) { if ($(k).type === 'checkbox') $(k).checked = s[k]; else $(k).value = s[k]; } }
 $('tick').value = 5;
@@ -116,35 +116,15 @@ function zonesTable() {
 function chart() {
   const tf = $('chartTf').value, data = result.tfs[tf];
   if (!data || data.skipped) return;
-  const cv = $('cv'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-  cv.width = W * dpr; cv.height = H * dpr;
-  const g = cv.getContext('2d'); g.scale(dpr, dpr);
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const N = Math.max(40, Math.min(data.bars.length, Math.floor((W - 90) / 6))), first = Math.max(0, data.bars.length - N), bars = data.bars.slice(first);
-  let lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h));
-  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
-  const x = i => 4 + (i - first + 0.5) * (W - 90) / bars.length, y = p => 6 + (hi - p) / (hi - lo) * (H - 12);
-  g.clearRect(0, 0, W, H); g.font = '11px system-ui';
-  const cut = topScore(); let lastY = -20;
-  for (const z of visibleZones()) {
-    if (z.price < lo || z.price > hi) continue;
-    const c = css(z.price >= result.lastClose ? '--res' : '--sup'), strong = z.score >= cut;
-    g.globalAlpha = strong ? 0.25 : 0.1; g.fillStyle = c; g.fillRect(0, y(z.hi) - 1, W - 82, y(z.lo) - y(z.hi) + 2);
-    g.globalAlpha = strong ? 1 : 0.55; g.fillRect(0, y(z.price), W - 82, strong ? 1.4 : 0.7);
-    if (y(z.price) - lastY > 11) { g.fillText(fmt(z.price), W - 78, y(z.price) + 4); lastY = y(z.price); }
-    g.globalAlpha = 1;
-  }
-  const w = Math.max(1, (W - 90) / bars.length * 0.6);
-  bars.forEach((b, j) => {
-    const X = x(first + j); g.fillStyle = css(b.c >= b.o ? '--sup' : '--res');
-    g.fillRect(X - 0.5, y(b.h), 1, y(b.l) - y(b.h));
-    g.fillRect(X - w / 2, y(Math.max(b.o, b.c)), w, Math.max(1, Math.abs(y(b.o) - y(b.c))));
-  });
   const piv = data.zz.pivots, all = data.zz.developing ? piv.concat(data.zz.developing) : piv;
-  const offset = data.bars.length - bars.length;
-  g.strokeStyle = css('--acc'); g.lineWidth = 1.5; g.beginPath();
-  all.filter(p => p.i >= offset - 0).forEach((p, j) => { const X = x(p.i - offset + first), Y = y(p.price); j ? g.lineTo(X, Y) : g.moveTo(X, Y); });
-  g.stroke();
+  const bars = data.bars.slice(-90), offset = data.bars.length - bars.length;
+  const day = +tf ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit' };
+  // o gráfico pode mostrar menos candles que os 90 enviados: os índices do zigzag são relativos a eles
+  FiboChart.draw($('cv'), {
+    bars, last: result.lastClose, zones: result.zones, perSide: +$('nl').value, prevDay: result.prevDay, fmt,
+    round: p => F.roundTick(p, tick()), time: t => new Date(t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, day)),
+    path: all.filter(p => p.i >= offset).map(p => ({ i: p.i - offset, price: p.price }))
+  });
 
   const rows = all.slice(-5).reverse();
   $('anchors').innerHTML = '<tr><th class="l">Âncora</th><th>Preço</th><th>Data</th><th class="l">Situação</th></tr>' + rows.map(p =>
@@ -202,6 +182,7 @@ function reset() { if (datasets.length) { datasets = []; series = result = null;
 ['ma', 'mb', 'mc'].forEach(id => $(id).addEventListener('input', () => { manual(); save(); }));
 $('range').addEventListener('change', () => { zonesTable(); chart(); exportCode(); save(); });
 $('chartTf').addEventListener('change', chart);
+$('nl').addEventListener('change', () => { if (result) chart(); save(); });
 ['fmt', 'nz'].forEach(id => $(id).addEventListener('change', () => { exportCode(); save(); }));
 ['bdays', 'react', 'tz'].forEach(id => $(id).addEventListener('change', save));
 window.addEventListener('resize', () => result && chart());

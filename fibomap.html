@@ -34,7 +34,8 @@ tr.price td{border-bottom:2px solid var(--acc);border-top:2px solid var(--acc);t
 .stats{display:flex;gap:22px;flex-wrap:wrap}.stats b{display:block;font:600 22px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
 .warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--hl);margin:8px 0}
 .err{border-left:3px solid var(--res);padding:6px 10px;margin:8px 0}
-canvas{width:100%;height:420px;display:block}
+canvas{width:100%;height:520px;display:block;border-radius:10px}
+.legend{margin:10px 0 0;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:3px;margin:0 5px 3px 10px}
 textarea{width:100%;height:180px;font:12px ui-monospace,monospace}
 summary{cursor:pointer;font-weight:600}
 [hidden]{display:none!important}
@@ -78,8 +79,9 @@ summary{cursor:pointer;font-weight:600}
   </section>
 
   <section class="card">
-    <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><label>Tempo gráfico<select id="chartTf"></select></label></div>
+    <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><div class="row"><label>Níveis<select id="nl" aria-label="Níveis por lado"><option value="3">3 níveis por lado</option><option value="4" selected>4 níveis por lado</option><option value="6">6 níveis por lado</option></select></label><label>Tempo gráfico<select id="chartTf"></select></label></div></div>
     <canvas id="cv"></canvas>
+    <p class="legend"><i style="background:#ff5d6c"></i>resistência <i style="background:#2fd58b"></i>suporte <i style="background:#f4c542"></i>pivot do dia / preço <i style="background:#4aa8ff"></i>máx. e mín. anterior · F1 e F2 são as duas zonas mais fortes do gráfico</p>
     <div class="scroll"><table id="anchors"></table></div>
     <p class="mut">Confira as âncoras no seu gráfico antes de confiar no nível. Se o swing escolhido não for o que você marcaria, mude a sensibilidade ou use o cálculo manual.</p>
     <details><summary>Todos os níveis deste tempo gráfico</summary><div class="scroll"><table id="levels"></table></div></details>
@@ -501,6 +503,123 @@ const api = { TFS, TF_NAME, RET, EXT, PROJ, DAY, roundTick, parseCSV, resample, 
 if (typeof module !== 'undefined') module.exports = api; else root.Fibo = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>/* FiboMap – desenho do gráfico: poucas linhas, etiquetas à esquerda sem sobreposição, F1/F2 nas zonas mais fortes. */
+(function (root) {
+'use strict';
+const C = { res: '#ff5d6c', sup: '#2fd58b', piv: '#f4c542', ref: '#4aa8ff' };
+
+/* escolhe n zonas por lado: a mais próxima e, entre as vizinhas, as mais fortes */
+function pick(zones, last, n) {
+  const side = list => {
+    list.sort((a, b) => Math.abs(a.price - last) - Math.abs(b.price - last));
+    if (!list.length) return [];
+    return [list[0], ...list.slice(1, n * 2).sort((a, b) => b.score - a.score).slice(0, n - 1)];
+  };
+  return side(zones.filter(z => z.price >= last)).concat(side(zones.filter(z => z.price < last)));
+}
+
+function badge(g, x, y, w, h, color, text, font) {
+  const t = h / 2;
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x + t * .7, y - t); g.lineTo(x + w - t * .7, y - t);
+  g.lineTo(x + w, y); g.lineTo(x + w - t * .7, y + t); g.lineTo(x + t * .7, y + t); g.closePath();
+  g.fillStyle = '#0a0e17'; g.fill(); g.fillStyle = color + '40'; g.fill();
+  g.strokeStyle = color; g.lineWidth = 1.2; g.stroke();
+  g.fillStyle = '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, x + w / 2, y + .5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+}
+
+/* afasta as etiquetas na vertical, mantendo a ordem dos preços */
+function spread(items, gap, min, max) {
+  items.sort((a, b) => a.y - b.y);
+  let prev = min - gap;
+  for (const it of items) prev = it.ly = Math.max(it.y, prev + gap);
+  let next = max + gap;
+  for (let i = items.length - 1; i >= 0; i--) next = items[i].ly = Math.min(items[i].ly, next - gap);
+}
+
+/* o: {bars, last, zones, perSide, prevDay, fmt, round, time, mouse, path} */
+function draw(cv, o) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!W || !o.bars.length) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const small = W < 560, L = small ? 84 : 124, R = small ? 62 : 80, bw = small ? 64 : 88, bh = small ? 19 : 24;
+  const num = `600 ${small ? 11 : 14}px "IBM Plex Mono", monospace`, tiny = '11px "IBM Plex Mono", monospace';
+  const right = W - R, bottom = H - 22, step = Math.max(small ? 7 : 11, (right - L) / o.bars.length);
+  const count = Math.min(o.bars.length, Math.floor((right - L - 8) / step)), first = o.bars.length - count;
+  const bars = o.bars.slice(first).map(b => ({ ...b })), lb = bars[bars.length - 1];
+  lb.c = o.last; lb.h = Math.max(lb.h, o.last); lb.l = Math.min(lb.l, o.last);
+
+  let lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h));
+  const span = Math.max(hi - lo, o.last * 1e-4), chosen = pick(o.zones, o.last, o.perSide);
+  const near = chosen.filter(z => z.price > lo - span * .6 && z.price < hi + span * .6);
+  for (const z of near) { lo = Math.min(lo, z.price); hi = Math.max(hi, z.price); }
+  lo -= span * .07; hi += span * .07;
+  const y = p => 12 + (hi - p) / (hi - lo) * (bottom - 20), x = i => L + 6 + (i + .5) * step;
+
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1322'); bg.addColorStop(1, '#080b13');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  const levels = near.map(z => ({ price: z.price, zone: z, color: z.members.some(m => m.name === 'PP') ? C.piv : z.price >= o.last ? C.res : C.sup }));
+  if (o.prevDay) for (const [p, name] of [[o.prevDay.h, 'Máx. ant.'], [o.prevDay.l, 'Mín. ant.']])
+    if (p > lo && p < hi && levels.every(l => Math.abs(y(l.price) - y(p)) > 12)) levels.push({ price: p, color: C.ref, name });
+
+  const strong = near.slice().sort((a, b) => b.score - a.score).slice(0, 2);
+  for (const l of levels) {
+    const Y = Math.round(y(l.price)) + .5, f = strong.indexOf(l.zone);
+    if (f >= 0) {
+      const top = y(l.zone.hi), h = Math.max(10, y(l.zone.lo) - top), t = h === 10 ? y(l.price) - 5 : top;
+      g.fillStyle = l.color + '26'; g.fillRect(L, t, right - L, h);
+      g.strokeStyle = l.color + '70'; g.lineWidth = 1; g.strokeRect(L + .5, t, right - L - 1, h);
+    }
+    g.strokeStyle = l.color + (f >= 0 ? 'ff' : '8c'); g.lineWidth = f >= 0 ? 1.4 : 1;
+    g.beginPath(); g.moveTo(L, Y); g.lineTo(right, Y); g.stroke();
+    if (l.name) { g.fillStyle = l.color; g.font = tiny; g.textAlign = 'right'; g.fillText(l.name, right - 4, Y - 4); g.textAlign = 'left'; }
+  }
+
+  const bodyW = Math.max(3, step * .66);
+  bars.forEach((b, i) => {
+    const up = b.c >= b.o, col = up ? C.sup : C.res, X = x(i), top = y(Math.max(b.o, b.c)), h = Math.max(1.5, Math.abs(y(b.o) - y(b.c)));
+    g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(X, y(b.h)); g.lineTo(X, y(b.l)); g.stroke();
+    const grad = g.createLinearGradient(X - bodyW / 2, 0, X + bodyW / 2, 0);
+    grad.addColorStop(0, col + '55'); grad.addColorStop(.5, col + 'ee'); grad.addColorStop(1, col + '55');
+    g.fillStyle = grad; g.fillRect(X - bodyW / 2, top, bodyW, h);
+    g.strokeRect(X - bodyW / 2, top, bodyW, h);
+  });
+
+  if (o.path) {
+    g.save(); g.beginPath(); g.rect(L, 0, right - L, bottom); g.clip();
+    g.strokeStyle = C.piv + 'aa'; g.lineWidth = 1.2; g.beginPath();
+    o.path.forEach((p, j) => { const X = x(p.i - first), Y = y(p.price); j ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+    g.stroke(); g.restore();
+  }
+
+  g.font = tiny; g.fillStyle = '#7d879f';
+  const every = Math.ceil((small ? 70 : 90) / step);
+  bars.forEach((b, i) => { if (i % every === 0 && x(i) < right - 40) g.fillText(o.time(b.t), x(i) - 14, H - 7); });
+
+  const tags = levels.map(l => ({ ...l, y: y(l.price) }));
+  spread(tags, bh + 5, bh / 2 + 2, bottom - bh / 2);
+  for (const t of tags) {
+    g.strokeStyle = t.color + '99'; g.lineWidth = 1; g.beginPath(); g.moveTo(bw + 6, t.ly); g.lineTo(L - 10, t.ly); g.lineTo(L, t.y); g.stroke();
+    badge(g, 6, t.ly, bw, bh, t.color, o.fmt(t.price), num);
+    const f = strong.indexOf(t.zone);
+    if (f >= 0) badge(g, L + 4, t.y, small ? 26 : 34, bh - 4, C.ref, 'F' + (f + 1), num);
+  }
+
+  const side = (p, color, ink) => {
+    const Y = y(p);
+    g.setLineDash([6, 4]); g.strokeStyle = color; g.lineWidth = 1; g.beginPath(); g.moveTo(L, Y); g.lineTo(right, Y); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(right, Y); g.lineTo(right + 8, Y - 11); g.lineTo(W - 2, Y - 11); g.lineTo(W - 2, Y + 11); g.lineTo(right + 8, Y + 11); g.closePath();
+    g.fillStyle = color; g.fill(); g.fillStyle = ink; g.font = num; g.fillText(o.fmt(p), right + 9, Y + 5);
+  };
+  side(o.last, C.piv, '#171004');
+  if (o.mouse != null && o.mouse > 12 && o.mouse < bottom - 8) side(o.round(hi - (o.mouse - 12) / (bottom - 20) * (hi - lo)), '#8b95ad', '#0a0e17');
+}
+const api = { draw, pick, spread };
+if (typeof module !== 'undefined') module.exports = api; else root.FiboChart = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script>(() => {
 'use strict';
 const F = window.Fibo, $ = id => document.getElementById(id);
@@ -518,7 +637,7 @@ Object.keys(ASSETS).forEach(a => $('asset').add(new Option(a, a)));
 F.TFS.forEach(tf => $('tfs').insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" id="tf${tf}" ${DEFAULT_TFS.includes(tf) ? 'checked' : ''}> ${F.TF_NAME[tf]}</label>`));
 
 /* preferências e campos manuais ficam neste navegador */
-const KEYS = ['asset', 'tick', 'k', 'tolAtr', 'tol', 'tz', 'pivots', 'nz', 'fmt', 'bdays', 'react', 'range', 'ma', 'mb', 'mc', ...F.TFS.map(t => 'tf' + t)];
+const KEYS = ['asset', 'tick', 'k', 'tolAtr', 'tol', 'tz', 'pivots', 'nz', 'fmt', 'bdays', 'react', 'range', 'nl', 'ma', 'mb', 'mc', ...F.TFS.map(t => 'tf' + t)];
 const snapshot = () => Object.fromEntries(KEYS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]));
 function restore(s) { for (const k of KEYS) if (s && s[k] !== undefined) { if ($(k).type === 'checkbox') $(k).checked = s[k]; else $(k).value = s[k]; } }
 $('tick').value = 5;
@@ -619,35 +738,15 @@ function zonesTable() {
 function chart() {
   const tf = $('chartTf').value, data = result.tfs[tf];
   if (!data || data.skipped) return;
-  const cv = $('cv'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-  cv.width = W * dpr; cv.height = H * dpr;
-  const g = cv.getContext('2d'); g.scale(dpr, dpr);
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const N = Math.max(40, Math.min(data.bars.length, Math.floor((W - 90) / 6))), first = Math.max(0, data.bars.length - N), bars = data.bars.slice(first);
-  let lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h));
-  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
-  const x = i => 4 + (i - first + 0.5) * (W - 90) / bars.length, y = p => 6 + (hi - p) / (hi - lo) * (H - 12);
-  g.clearRect(0, 0, W, H); g.font = '11px system-ui';
-  const cut = topScore(); let lastY = -20;
-  for (const z of visibleZones()) {
-    if (z.price < lo || z.price > hi) continue;
-    const c = css(z.price >= result.lastClose ? '--res' : '--sup'), strong = z.score >= cut;
-    g.globalAlpha = strong ? 0.25 : 0.1; g.fillStyle = c; g.fillRect(0, y(z.hi) - 1, W - 82, y(z.lo) - y(z.hi) + 2);
-    g.globalAlpha = strong ? 1 : 0.55; g.fillRect(0, y(z.price), W - 82, strong ? 1.4 : 0.7);
-    if (y(z.price) - lastY > 11) { g.fillText(fmt(z.price), W - 78, y(z.price) + 4); lastY = y(z.price); }
-    g.globalAlpha = 1;
-  }
-  const w = Math.max(1, (W - 90) / bars.length * 0.6);
-  bars.forEach((b, j) => {
-    const X = x(first + j); g.fillStyle = css(b.c >= b.o ? '--sup' : '--res');
-    g.fillRect(X - 0.5, y(b.h), 1, y(b.l) - y(b.h));
-    g.fillRect(X - w / 2, y(Math.max(b.o, b.c)), w, Math.max(1, Math.abs(y(b.o) - y(b.c))));
-  });
   const piv = data.zz.pivots, all = data.zz.developing ? piv.concat(data.zz.developing) : piv;
-  const offset = data.bars.length - bars.length;
-  g.strokeStyle = css('--acc'); g.lineWidth = 1.5; g.beginPath();
-  all.filter(p => p.i >= offset - 0).forEach((p, j) => { const X = x(p.i - offset + first), Y = y(p.price); j ? g.lineTo(X, Y) : g.moveTo(X, Y); });
-  g.stroke();
+  const bars = data.bars.slice(-90), offset = data.bars.length - bars.length;
+  const day = +tf ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit' };
+  // o gráfico pode mostrar menos candles que os 90 enviados: os índices do zigzag são relativos a eles
+  FiboChart.draw($('cv'), {
+    bars, last: result.lastClose, zones: result.zones, perSide: +$('nl').value, prevDay: result.prevDay, fmt,
+    round: p => F.roundTick(p, tick()), time: t => new Date(t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, day)),
+    path: all.filter(p => p.i >= offset).map(p => ({ i: p.i - offset, price: p.price }))
+  });
 
   const rows = all.slice(-5).reverse();
   $('anchors').innerHTML = '<tr><th class="l">Âncora</th><th>Preço</th><th>Data</th><th class="l">Situação</th></tr>' + rows.map(p =>
@@ -705,6 +804,7 @@ function reset() { if (datasets.length) { datasets = []; series = result = null;
 ['ma', 'mb', 'mc'].forEach(id => $(id).addEventListener('input', () => { manual(); save(); }));
 $('range').addEventListener('change', () => { zonesTable(); chart(); exportCode(); save(); });
 $('chartTf').addEventListener('change', chart);
+$('nl').addEventListener('change', () => { if (result) chart(); save(); });
 ['fmt', 'nz'].forEach(id => $(id).addEventListener('change', () => { exportCode(); save(); }));
 ['bdays', 'react', 'tz'].forEach(id => $(id).addEventListener('change', save));
 window.addEventListener('resize', () => result && chart());

@@ -34,7 +34,8 @@ tr.price td{border-bottom:2px solid var(--acc);border-top:2px solid var(--acc);t
 .stats{display:flex;gap:22px;flex-wrap:wrap}.stats b{display:block;font:600 22px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
 .warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--hl);margin:8px 0}
 .err{border-left:3px solid var(--res);padding:6px 10px;margin:8px 0}
-canvas{width:100%;height:420px;display:block}
+canvas{width:100%;height:520px;display:block;border-radius:10px}
+.legend{margin:10px 0 0;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:3px;margin:0 5px 3px 10px}
 textarea{width:100%;height:180px;font:12px ui-monospace,monospace}
 summary{cursor:pointer;font-weight:600}
 [hidden]{display:none!important}
@@ -78,8 +79,9 @@ summary{cursor:pointer;font-weight:600}
   </section>
 
   <section class="card">
-    <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><label>Tempo gráfico<select id="chartTf"></select></label></div>
+    <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><div class="row"><label>Níveis<select id="nl" aria-label="Níveis por lado"><option value="3">3 níveis por lado</option><option value="4" selected>4 níveis por lado</option><option value="6">6 níveis por lado</option></select></label><label>Tempo gráfico<select id="chartTf"></select></label></div></div>
     <canvas id="cv"></canvas>
+    <p class="legend"><i style="background:#ff5d6c"></i>resistência <i style="background:#2fd58b"></i>suporte <i style="background:#f4c542"></i>pivot do dia / preço <i style="background:#4aa8ff"></i>máx. e mín. anterior · F1 e F2 são as duas zonas mais fortes do gráfico</p>
     <div class="scroll"><table id="anchors"></table></div>
     <p class="mut">Confira as âncoras no seu gráfico antes de confiar no nível. Se o swing escolhido não for o que você marcaria, mude a sensibilidade ou use o cálculo manual.</p>
     <details><summary>Todos os níveis deste tempo gráfico</summary><div class="scroll"><table id="levels"></table></div></details>
@@ -123,6 +125,7 @@ summary{cursor:pointer;font-weight:600}
 <p class="mut">Os níveis são cálculos sobre preços passados, não previsão nem recomendação. Em futuros, use sempre a mesma série (ajustada ou não ajustada): os níveis mudam de uma para outra.</p>
 </main>
 <script>/*ENGINE*/</script>
+<script>/*CHART*/</script>
 <script>/*APP*/</script>
 </body>
 </html>

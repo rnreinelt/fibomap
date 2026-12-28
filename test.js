@@ -90,3 +90,12 @@ test('teste contra aleatório roda e não acusa vantagem em passeio aleatório',
   assert.ok(r.real.n > 30);
   assert.ok(Math.abs(r.z) < 3);
 });
+test('gráfico: escolhe poucos níveis e etiquetas nunca se sobrepõem', () => {
+  const C = require('./chart.js');
+  const zones = [101, 102, 103, 104, 105, 99, 98, 97].map((price, i) => ({ price, score: i }));
+  const p = C.pick(zones, 100, 3).map(z => z.price);
+  assert.equal(p.length, 6); assert.ok(p.includes(101) && p.includes(99));
+  const tags = [50, 51, 52, 53, 400].map(y => ({ y }));
+  C.spread(tags, 30, 10, 410);
+  for (let i = 1; i < tags.length; i++) assert.ok(tags[i].ly - tags[i - 1].ly >= 30);
+});

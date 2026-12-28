@@ -27,7 +27,8 @@ button.pri{background:linear-gradient(180deg,#f2c566,#d49c33);border-color:#d49c
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 .tile span{color:var(--mut);font-size:12px}.tile b{display:block;font:600 30px/1.2 var(--mono);margin:4px 0}
 .tile.res b{color:var(--res)}.tile.sup b{color:var(--sup)}.tile.now{border-color:#e6b45066}.tile.now b{color:var(--acc);font-size:38px}
-canvas{display:block;width:100%;height:440px;cursor:crosshair}
+canvas{display:block;width:100%;height:540px;cursor:crosshair;border-radius:10px}
+.legend{margin:10px 0 0;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:3px;margin:0 5px 3px 10px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}h2{font-size:14px;margin:0;font-weight:600}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -73,8 +74,9 @@ dialog input,dialog select{width:135px}
     <div class="card tile sup"><span>Próximo suporte</span><b id="ns"></b><span id="nsd"></span></div>
   </div>
   <div class="card">
-    <div class="head"><h2>Gráfico</h2><select id="ctf" aria-label="Tempo do gráfico"><option value="M5">5 minutos</option><option value="M15" selected>15 minutos</option><option value="H1">60 minutos</option><option value="D1">Diário</option></select></div>
+    <div class="head"><h2>Gráfico</h2><div class="row"><select id="nl" aria-label="Níveis por lado"><option value="3">3 níveis por lado</option><option value="4" selected>4 níveis por lado</option><option value="6">6 níveis por lado</option></select><select id="ctf" aria-label="Tempo do gráfico"><option value="M5">5 minutos</option><option value="M15" selected>15 minutos</option><option value="H1">60 minutos</option><option value="D1">Diário</option></select></div></div>
     <canvas id="cv"></canvas>
+    <p class="legend"><i style="background:#ff5d6c"></i>resistência <i style="background:#2fd58b"></i>suporte <i style="background:#f4c542"></i>pivot do dia / preço <i style="background:#4aa8ff"></i>máx. e mín. anterior · F1 e F2 são as duas zonas mais fortes do gráfico</p>
   </div>
   <div class="card"><div class="head"><h2>Zonas de confluência</h2></div><div class="scroll"><table id="zones"></table></div></div>
   <div class="card"><div class="head"><h2>Ordens e posições</h2></div><div class="scroll"><table id="book"></table></div></div>
@@ -93,6 +95,7 @@ dialog input,dialog select{width:135px}
   <div class="row"><button class="pri" id="send">Enviar ordem</button><button id="close">Cancelar</button></div>
 </dialog>
 <script src="/engine.js"></script>
+<script src="/chart.js"></script>
 <script>
 (() => {
 'use strict';
@@ -138,40 +141,13 @@ async function loadCandles() {
   candles = data; candleKey = key; candleAt = Date.now();
 }
 function chart() {
-  const cv = $('cv'), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
-  if (!W || !candles.length) return;
-  cv.width = W * dpr; cv.height = H * dpr;
-  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.font = '11px "IBM Plex Mono", monospace';
-  const bs = candles.slice(-Math.max(30, Math.floor((W - 90) / 7))).map(b => ({ ...b })), lb = bs[bs.length - 1];
-  lb.c = ana.last; lb.h = Math.max(lb.h, ana.last); lb.l = Math.min(lb.l, ana.last);
-  let lo = Math.min(...bs.map(b => b.l)), hi = Math.max(...bs.map(b => b.h));
-  const pad = Math.max((hi - lo) * 0.12, map.tol); lo -= pad; hi += pad;
-  const right = W - 76, bottom = H - 20, step = (right - 10) / bs.length;
-  const y = p => 8 + (hi - p) / (hi - lo) * (bottom - 8), x = i => 6 + (i + 0.5) * step;
-  g.strokeStyle = '#ffffff0d'; g.fillStyle = '#8b95ad';
-  for (let k = 1; k < 6; k++) { const Y = Math.round(8 + k * (bottom - 8) / 6) + 0.5; g.beginPath(); g.moveTo(0, Y); g.lineTo(right, Y); g.stroke(); }
-  const tf = $('ctf').value;
-  bs.forEach((b, i) => { if (i % Math.ceil(90 / step) === 0 && i < bs.length - 3) g.fillText(new Date(b.t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, tf === 'D1' ? { day: '2-digit', month: '2-digit' } : { hour: '2-digit', minute: '2-digit' })), x(i), H - 6); });
-  const inView = map.zones.filter(z => z.price > lo && z.price < hi), max = Math.max(1, ...inView.map(z => z.score));
-  const taken = [y(ana.last)];
-  for (const z of [...inView].sort((a, b) => b.score - a.score)) {
-    const c = z.price >= ana.last ? '255,107,122' : '53,208,154', k = z.score / max, Y = y(z.price);
-    g.fillStyle = `rgba(${c},${0.05 + 0.18 * k})`; g.fillRect(0, y(z.hi) - 1, right, y(z.lo) - y(z.hi) + 2);
-    g.fillStyle = `rgba(${c},${0.3 + 0.7 * k})`; g.fillRect(0, Y, right, k > 0.6 ? 1.5 : 0.7);
-    if (taken.every(t => Math.abs(t - Y) > 13)) { g.fillText(fmt(z.price), right + 8, Y + 4); taken.push(Y); }
-  }
-  const w = Math.max(1.5, step * 0.62);
-  bs.forEach((b, i) => {
-    g.fillStyle = b.c >= b.o ? '#35d09a' : '#ff6b7a';
-    g.fillRect(x(i) - 0.5, y(b.h), 1, y(b.l) - y(b.h));
-    g.fillRect(x(i) - w / 2, y(Math.max(b.o, b.c)), w, Math.max(1, Math.abs(y(b.o) - y(b.c))));
+  if (!candles.length) return;
+  const daily = $('ctf').value === 'D1';
+  FiboChart.draw($('cv'), {
+    bars: candles, last: ana.last, zones: map.zones, perSide: +$('nl').value, prevDay: map.prevDay, mouse,
+    fmt, round: p => F.roundTick(p, ana.tick),
+    time: t => new Date(t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, daily ? { day: '2-digit', month: '2-digit' } : { hour: '2-digit', minute: '2-digit' }))
   });
-  const tag = (p, fill, ink) => {
-    const Y = y(p); g.fillStyle = fill; g.fillRect(right + 3, Y - 9, 72, 18); g.fillStyle = ink; g.fillText(fmt(p), right + 8, Y + 4);
-    g.strokeStyle = fill; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(0, Y); g.lineTo(right, Y); g.stroke(); g.setLineDash([]);
-  };
-  tag(ana.last, '#e6b450', '#171004');
-  if (mouse != null && mouse > 8 && mouse < bottom) tag(F.roundTick(hi - (mouse - 8) / (bottom - 8) * (hi - lo), ana.tick), '#8b95ad', '#0a0e17');
 }
 function render() {
   $('out').hidden = false;
@@ -248,6 +224,7 @@ function ticket(price) {
 $('go').onclick = connect;
 $('cv').onmousemove = e => { mouse = e.offsetY; if (map && ana) chart(); };
 $('cv').onmouseleave = () => { mouse = null; if (map && ana) chart(); };
+$('nl').onchange = () => map && ana && chart();
 $('ctf').onchange = () => { candles = []; candleKey = ''; };
 window.addEventListener('resize', () => map && ana && chart());
 $('sound').onclick = () => { audio = new AudioContext(); beep(); $('sound').textContent = 'Som ligado'; };
