@@ -175,7 +175,7 @@ def make_server(bridge, port, token):
             if u.path == "/":
                 page = (HERE / "live.html").read_text("utf-8").replace("__TOKEN__", token)
                 return self.reply(200, page.encode(), "text/html")
-            if u.path in ("/engine.js", "/chart.js"):
+            if u.path in ("/engine.js", "/chart.js", "/myfibs.js"):
                 return self.reply(200, (HERE / u.path[1:]).read_bytes(), "text/javascript")
             routes = {"/api/bars": lambda: bridge.bars(q["symbol"], q["tf"], int(q.get("n", 5000))),
                       "/api/status": lambda: bridge.status(q["symbol"]),

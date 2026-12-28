@@ -28,3 +28,6 @@ Sem MT5: abra `fibomap.html` no navegador e carregue um CSV. `engine.js` faz os 
 Sem MT5: `python server.py --simular` (símbolo `WIN$N`, preços inventados).
 Conta real: `iniciar.bat --permitir-real --max-lotes 1`. Teste antes na demo.
 Testes: `python -m unittest test_server` e `node --test test.js`.
+
+## Minhas Fibos
+Informe os dois pontos da perna e o lado da projeção. Níveis: 0, 61,8, 100, 161,8, 200, 261,8, 300 e 361,8%. Para baixo, o 0% é o menor preço da perna; para cima, o maior. Ficam salvos no navegador, por símbolo, e não entram no teste de reação.

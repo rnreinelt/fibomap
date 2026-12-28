@@ -4,12 +4,13 @@
 'use strict';
 const DAY = 86400000;
 const TFS = ['5', '15', '30', '60', '240', 'D', 'W', 'M'];
-const TF_NAME = { 5: '5m', 15: '15m', 30: '30m', 60: '60m', 240: '240m', D: 'Diário', W: 'Semanal', M: 'Mensal' };
-const TF_WEIGHT = { 5: 0.7, 15: 1, 30: 1.5, 60: 2, 240: 2.5, D: 3, W: 4, M: 5 };
+const USER = [0, 0.618, 1, 1.618, 2, 2.618, 3, 3.618];
+const TF_NAME = { U: 'Minha', 5: '5m', 15: '15m', 30: '30m', 60: '60m', 240: '240m', D: 'Diário', W: 'Semanal', M: 'Mensal' };
+const TF_WEIGHT = { U: 4, 5: 0.7, 15: 1, 30: 1.5, 60: 2, 240: 2.5, D: 3, W: 4, M: 5 };
 const RET = [0.236, 0.382, 0.5, 0.618, 0.786];
 const EXT = [1.272, 1.618, 2.0, 2.618];
 const PROJ = [0.618, 1.0, 1.618];
-const RATIO_WEIGHT = r => [0.382, 0.5, 0.618, 1.0, 1.618].includes(r) ? 1 : 0.7;
+const RATIO_WEIGHT = r => [0, 2,0.382, 0.5, 0.618, 1.0, 1.618].includes(r) ? 1 : 0.7;
 const tfMinutes = tf => tf === 'D' ? 1440 : tf === 'W' ? 10080 : tf === 'M' ? 43200 : +tf;
 
 function roundTick(p, tick) {
@@ -218,6 +219,18 @@ function levelsFromLegs(zz, tf, atrNow) {
   if (W) ret(W, X);
   return out;
 }
+/* perna marcada à mão: 0% numa ponta, projeções para além dela (mesma conta da ferramenta do Profit) */
+function userLevels(fibs) {
+  const out = [];
+  (fibs || []).forEach((f, n) => {
+    const lo = Math.min(f.a, f.b), hi = Math.max(f.a, f.b), down = f.dir !== 'up';
+    for (const r of USER) {
+      const price = down ? lo - r * (hi - lo) : hi + r * (hi - lo);
+      if (price > 0) out.push({ price, tf: 'U', kind: 'user', ratio: r, n: n + 1, from: down ? hi : lo, to: down ? lo : hi, via: null, forming: false });
+    }
+  });
+  return out;
+}
 function fibPivots(daily) {
   const d = daily[daily.length - 1]; if (!d) return [];
   const pp = (d.h + d.l + d.c) / 3, r = d.h - d.l;
@@ -226,6 +239,7 @@ function fibPivots(daily) {
 }
 function label(l) {
   if (l.kind === 'pivot') return 'Pivot Fib ' + l.name;
+  if (l.kind === 'user') return `Minha ${l.n} ${(l.ratio * 100).toFixed(1).replace('.0', '')}%`;
   const k = { ret: 'Retr', ext: 'Ext', proj: 'Proj' }[l.kind];
   return `${TF_NAME[l.tf]} ${k} ${(l.ratio * 100).toFixed(1).replace('.0', '')}%${l.forming ? '*' : ''}`;
 }
@@ -313,6 +327,7 @@ function analyze(series, cfg, cutoff) {
   const finest = lastBars[0];
   const lastClose = finest[finest.length - 1].c;
   if (cfg.pivots) all.push(...fibPivots(daily.filter(d => d.t < bucket(cutoff, 'D'))));
+  all.push(...userLevels(cfg.user));
   const levels = dedupe(all);
   const tol = Math.max(cfg.tol || atrD * cfg.tolAtr, cfg.tick * 2);
   return { tfs, levels, zones: cluster(levels, tol, cfg.tick), tol, atrD, lastClose, prevDay: daily[daily.length - 1] };
@@ -351,6 +366,7 @@ function backtest(datasets, series, cfg, opts) {
     if (!cur || cur.k !== k) days.push(cur = { k, bars: [] });
     cur.bars.push(b);
   }
+  cfg = Object.assign({}, cfg, { user: [] });   // marcação feita hoje não pode entrar no teste do passado
   const rand = rng(o.seed), real = { w: 0, n: 0 }, ctl = { w: 0, n: 0 };
   let used = 0;
   for (const day of days.slice(1).slice(-o.days)) {
@@ -373,6 +389,6 @@ function backtest(datasets, series, cfg, opts) {
 }
 
 const api = { TFS, TF_NAME, RET, EXT, PROJ, DAY, roundTick, parseCSV, resample, seriesFor, checkMix, atr, zigzag,
-  levelsFromLegs, fibPivots, cluster, dedupe, label, prepare, before, analyze, touchOutcome, backtest, bucket };
+  levelsFromLegs, userLevels, fibPivots, cluster, dedupe, label, prepare, before, analyze, touchOutcome, backtest, bucket };
 if (typeof module !== 'undefined') module.exports = api; else root.Fibo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

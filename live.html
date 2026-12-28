@@ -66,6 +66,7 @@ dialog input,dialog select{width:135px}
   <button class="pri" id="go">Conectar</button>
   <button id="sound">Ligar som</button>
 </div>
+<div class="card"><div class="head"><h2>Minhas Fibos</h2></div><div id="mine"></div></div>
 <div id="err"></div>
 <div id="out" hidden style="display:flex;flex-direction:column;gap:14px">
   <div class="tiles">
@@ -96,12 +97,14 @@ dialog input,dialog select{width:135px}
 </dialog>
 <script src="/engine.js"></script>
 <script src="/chart.js"></script>
+<script src="/myfibs.js"></script>
 <script>
 (() => {
 'use strict';
 const F = window.Fibo, $ = id => document.getElementById(id), TOKEN = '__TOKEN__';
 let sym = '', tsym = '', datasets = [], map = null, st = null, ana = null, mapKey = '', timer = 0, run = 0, audio = null, orderId = '';
 const alerted = new Set();
+const mine = MyFibs.mount({ box: $('mine'), key: () => $('sym').value.trim(), tick: () => ana ? ana.tick : 5, onChange: () => { mapKey = ''; } });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const api = async (path, body) => {
   const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Token': TOKEN }, body: body && JSON.stringify(body) });
@@ -119,7 +122,7 @@ function buildMap() {
   const live = $('mode').value === 'live', cut = live ? F.bucket(ana.time, '5') : sessionDay();
   // somente candles já fechados
   const series = F.prepare(datasets.map(d => ({ base: d.base, bars: d.bars.filter(b => d.base === 1440 ? b.t < F.bucket(cut, 'D') : b.t + d.base * 60000 <= cut) })));
-  map = F.analyze(series, { tfs: ['5', '15', '60', 'D', 'W', 'M'], k: 3, tolAtr: 0.1, tick: ana.tick, pivots: true }, cut);
+  map = F.analyze(series, { tfs: ['5', '15', '60', 'D', 'W', 'M'], k: 3, tolAtr: 0.1, tick: ana.tick, pivots: true, user: mine.get() }, cut);
 }
 /* dia do pregão a mapear: antes da abertura o último tick ainda é de ontem, então vale a data do computador */
 function sessionDay() {
@@ -145,6 +148,7 @@ function chart() {
   const daily = $('ctf').value === 'D1';
   FiboChart.draw($('cv'), {
     bars: candles, last: ana.last, zones: map.zones, perSide: +$('nl').value, prevDay: map.prevDay, mouse,
+    mine: map.levels.filter(l => l.kind === 'user').map(l => ({ price: F.roundTick(l.price, ana.tick), name: F.label(l) })),
     fmt, round: p => F.roundTick(p, ana.tick),
     time: t => new Date(t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, daily ? { day: '2-digit', month: '2-digit' } : { hour: '2-digit', minute: '2-digit' }))
   });
@@ -202,7 +206,7 @@ async function loop(id) {
   timer = setTimeout(() => loop(id), 1000);
 }
 function connect() {
-  clearTimeout(timer); run++; mapKey = ''; sym = $('sym').value.trim(); tsym = $('tsym').value.trim() || sym;
+  mine.paint(); clearTimeout(timer); run++; mapKey = ''; sym = $('sym').value.trim(); tsym = $('tsym').value.trim() || sym;
   $('out').hidden = true; $('err').innerHTML = '';
   try { localStorage.setItem('fibolive', JSON.stringify([sym, $('tsym').value, $('mode').value, $('near').value])); } catch (e) {}
   loop(run);
@@ -249,6 +253,7 @@ let qt = 0;
   try { $('syms').innerHTML = (await api('/api/symbols?q=' + encodeURIComponent($(i).value))).map(s => `<option value="${esc(s)}">`).join(''); } catch (e) {}
 }, 300); });
 try { const s = JSON.parse(localStorage.getItem('fibolive')); if (s) [$('sym').value, $('tsym').value, $('mode').value, $('near').value] = s; } catch (e) {}
+mine.paint();
 })();
 </script>
 </body>

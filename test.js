@@ -99,3 +99,12 @@ test('gráfico: escolhe poucos níveis e etiquetas nunca se sobrepõem', () => {
   C.spread(tags, 30, 10, 410);
   for (let i = 1; i < tags.length; i++) assert.ok(tags[i].ly - tags[i - 1].ly >= 30);
 });
+test('Minhas Fibos reproduzem os números das telas do Profit e formam confluência', () => {
+  const fibs = [{ a: 169880, b: 169040, dir: 'down' }, { a: 169270, b: 170880, dir: 'down' }];
+  const l = F.userLevels(fibs), at = (n, r) => Math.round(l.find(x => x.n === n && x.ratio === r).price);
+  assert.deepEqual([at(1, 0), at(1, 0.618), at(1, 1), at(1, 1.618), at(1, 2), at(1, 3.618)], [169040, 168521, 168200, 167681, 167360, 166001]);
+  assert.deepEqual([at(2, 0), at(2, 0.618), at(2, 1), at(2, 1.618)], [169270, 168275, 167660, 166665]);
+  const z = F.cluster(l, 100, 5).find(z => z.lo >= 167600 && z.hi <= 167700);
+  assert.equal(z.legs, 2);
+  assert.equal(require('./myfibs.js').parsePrice('169.880', 5), 169880);
+});

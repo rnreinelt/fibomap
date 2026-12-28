@@ -59,6 +59,10 @@ function draw(cv, o) {
   if (o.prevDay) for (const [p, name] of [[o.prevDay.h, 'Máx. ant.'], [o.prevDay.l, 'Mín. ant.']])
     if (p > lo && p < hi && levels.every(l => Math.abs(y(l.price) - y(p)) > 12)) levels.push({ price: p, color: C.ref, name });
 
+  // marcações do operador aparecem sempre; se caírem sobre uma zona, a etiqueta da zona basta
+  for (const m of o.mine || [])
+    if (m.price > lo && m.price < hi && levels.every(l => Math.abs(y(l.price) - y(m.price)) > 9)) levels.push({ price: m.price, color: '#e9ecf4', name: m.name });
+
   const strong = near.slice().sort((a, b) => b.score - a.score).slice(0, 2);
   for (const l of levels) {
     const Y = Math.round(y(l.price)) + .5, f = strong.indexOf(l.zone);

@@ -20,13 +20,14 @@ const snapshot = () => Object.fromEntries(KEYS.map(k => [k, $(k).type === 'check
 function restore(s) { for (const k of KEYS) if (s && s[k] !== undefined) { if ($(k).type === 'checkbox') $(k).checked = s[k]; else $(k).value = s[k]; } }
 $('tick').value = 5;
 let saved = null; try { saved = JSON.parse(localStorage.getItem('fibomap')); } catch (e) {}
-const boot = d => { restore(d && d.ma !== undefined ? d : saved); manual(); };
+const boot = d => { restore(d && d.ma !== undefined ? d : saved); manual(); mine.paint(); };
 const save = () => { try { localStorage.setItem('fibomap', JSON.stringify(snapshot())); } catch (e) {} };
 
 const config = () => ({
   tfs: F.TFS.filter(t => $('tf' + t).checked), k: +$('k').value || 3, tolAtr: (+$('tolAtr').value || 10) / 100,
-  tol: +$('tol').value || 0, tick: tick(), pivots: $('pivots').checked
+  tol: +$('tol').value || 0, tick: tick(), pivots: $('pivots').checked, user: mine.get()
 });
+const mine = MyFibs.mount({ box: $('mine'), key: () => $('asset').value, tick, onChange: () => run() });
 const cutoff = () => { const v = $('date').value; return v ? Date.parse(v + 'T00:00:00Z') : 0; };
 
 function load(list, demo) {
@@ -121,6 +122,7 @@ function chart() {
   const day = +tf ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit' };
   // o gráfico pode mostrar menos candles que os 90 enviados: os índices do zigzag são relativos a eles
   FiboChart.draw($('cv'), {
+    mine: result.levels.filter(l => l.kind === 'user').map(l => ({ price: F.roundTick(l.price, tick()), name: F.label(l) })),
     bars, last: result.lastClose, zones: result.zones, perSide: +$('nl').value, prevDay: result.prevDay, fmt,
     round: p => F.roundTick(p, tick()), time: t => new Date(t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, day)),
     path: all.filter(p => p.i >= offset).map(p => ({ i: p.i - offset, price: p.price }))
@@ -176,7 +178,7 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(t.value); $('copied').textContent = 'Copiado.'; }
   catch (e) { $('copied').textContent = 'Texto selecionado: use Ctrl+C.'; }
 });
-$('asset').addEventListener('change', () => { $('tick').value = ASSETS[$('asset').value]; reset(); manual(); save(); });
+$('asset').addEventListener('change', () => { $('tick').value = ASSETS[$('asset').value]; reset(); mine.paint(); manual(); save(); });
 function reset() { if (datasets.length) { datasets = []; series = result = null; $('out').hidden = true; $('files').value = ''; $('msg').innerHTML = ''; say('mut', 'Ativo alterado: carregue os arquivos deste ativo.'); } }
 ['date', 'k', 'tolAtr', 'tol', 'pivots', 'tick', ...F.TFS.map(t => 'tf' + t)].forEach(id => $(id).addEventListener('change', () => { run(); manual(); save(); }));
 ['ma', 'mb', 'mc'].forEach(id => $(id).addEventListener('input', () => { manual(); save(); }));
