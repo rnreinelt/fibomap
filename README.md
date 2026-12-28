@@ -31,3 +31,6 @@ Testes: `python -m unittest test_server` e `node --test test.js`.
 
 ## Minhas Fibos
 Informe os dois pontos da perna e o lado da projeção. Níveis: 0, 61,8, 100, 161,8, 200, 261,8, 300 e 361,8%. Para baixo, o 0% é o menor preço da perna; para cima, o maior. Ficam salvos no navegador, por símbolo, e não entram no teste de reação.
+
+## Ícone e atalhos
+No Windows, dê dois cliques em `criar-atalhos.bat` (com a pasta já extraída no lugar definitivo) para ter os dois atalhos com o ícone na Área de Trabalho.
