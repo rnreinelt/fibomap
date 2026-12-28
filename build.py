@@ -1,0 +1,5 @@
+import pathlib
+d = pathlib.Path(__file__).parent
+html = (d/'app.template.html').read_text()
+html = html.replace('/*ENGINE*/', (d/'engine.js').read_text()).replace('/*APP*/', (d/'app.js').read_text())
+(d/'fibomap.html').write_text(html)

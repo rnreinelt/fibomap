@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FiboMap — Mapa pré-pregão</title>
+<meta name="claude:search" content="Mapeador de Fibonacci em vários tempos gráficos para preparar o pregão. Carregue um CSV de candles e veja retrações, extensões, projeções e zonas de confluência, com gráfico, teste contra níveis aleatórios e scripts para Profit, TradingView e MetaTrader. Também calcula níveis a partir de pontos digitados.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#141a2a;--mut:#616b82;--line:#dce1ec;--acc:#94660a;--sup:#0b7d55;--res:#c02f45;--hl:#fdf1d3}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0e17;--card:#111726;--ink:#e9ecf4;--mut:#8b95ad;--line:#222c42;--acc:#e6b450;--sup:#35d09a;--res:#ff6b7a;--hl:#2a2413}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 6px 20px #0000001f}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+label.chk{flex-direction:row;align-items:center;color:var(--ink);font-size:13px}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+button:hover{border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px}.logo{color:var(--acc)}
+input[type=number]{width:105px}
+button{cursor:pointer;background:var(--card)}button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
+td.l,th.l{text-align:left}
+.scroll{overflow-x:auto}
+.sup{color:var(--sup)}.res{color:var(--res)}
+tr.strong{background:var(--hl)}
+tr.price td{border-bottom:2px solid var(--acc);border-top:2px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
+.mut{color:var(--mut);font-size:12px}
+.stats{display:flex;gap:22px;flex-wrap:wrap}.stats b{display:block;font:600 22px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--hl);margin:8px 0}
+.err{border-left:3px solid var(--res);padding:6px 10px;margin:8px 0}
+canvas{width:100%;height:420px;display:block}
+textarea{width:100%;height:180px;font:12px ui-monospace,monospace}
+summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><svg class="logo" viewBox="0 0 34 21" width="44" height="27" aria-hidden="true"><path d="M0 21A21 21 0 0 1 21 0A13 13 0 0 1 34 13A8 8 0 0 1 26 21A5 5 0 0 1 21 16A3 3 0 0 1 24 13A2 2 0 0 1 26 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><div><h1>FiboMap</h1><span class="mut">Mapa de Fibonacci pré-pregão</span></div></header>
+
+<section class="card">
+  <div class="row">
+    <label>Ativo<select id="asset"></select></label>
+    <label>Tick<input id="tick" type="number" step="any"></label>
+    <label>Mapa para o pregão de<input id="date" type="date"></label>
+    <label>Arquivos CSV (pode escolher vários)<input id="files" type="file" multiple accept=".csv,.txt"></label>
+    <button id="demo">Ver com dados fictícios</button>
+  </div>
+  <p class="mut">Profit: exporte o gráfico em CSV (WINFUT). Ideal: um arquivo intraday (5m ou 15m) e um diário longo. MT5 e TradingView também servem. Nada sai do seu computador.</p>
+  <details>
+    <summary>Ajustes</summary>
+    <div class="row" id="tfs" style="margin:10px 0"></div>
+    <div class="row">
+      <label>Sensibilidade do swing (× ATR)<input id="k" type="number" step="0.5" min="1" max="10" value="3"></label>
+      <label>Largura da zona (% ATR diário)<input id="tolAtr" type="number" step="1" min="1" max="60" value="10"></label>
+      <label>Ou largura fixa (pontos)<input id="tol" type="number" step="any" placeholder="automática"></label>
+      <label>Fuso p/ datas unix<input id="tz" type="number" step="1" value="-3"></label>
+      <label class="chk"><input id="pivots" type="checkbox" checked> Pivots Fibonacci do dia anterior</label>
+    </div>
+  </details>
+  <div id="msg"></div>
+</section>
+
+<div id="out" hidden>
+  <section class="card"><div class="stats" id="stats"></div></section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between"><h2>Zonas de confluência</h2>
+      <label>Mostrar até<select id="range"><option value="1.5">±1,5 ATR diário</option><option value="3" selected>±3 ATR diário</option><option value="8">±8 ATR diário</option><option value="1e9">tudo</option></select></label></div>
+    <div class="scroll"><table id="zones"></table></div>
+    <p class="mut">Força soma os tempos gráficos e razões que se encontram na zona (só conta pernas diferentes). Linhas destacadas são as mais fortes. * = perna ainda em formação: o nível muda se o preço fizer novo extremo.</p>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><label>Tempo gráfico<select id="chartTf"></select></label></div>
+    <canvas id="cv"></canvas>
+    <div class="scroll"><table id="anchors"></table></div>
+    <p class="mut">Confira as âncoras no seu gráfico antes de confiar no nível. Se o swing escolhido não for o que você marcaria, mude a sensibilidade ou use o cálculo manual.</p>
+    <details><summary>Todos os níveis deste tempo gráfico</summary><div class="scroll"><table id="levels"></table></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Levar para a plataforma</h2>
+    <div class="row">
+      <label>Formato<select id="fmt"><option value="ntsl">Profit (NTSL)</option><option value="pine">TradingView (Pine)</option><option value="mql">MetaTrader 5 (script)</option><option value="txt">Lista (CSV)</option></select></label>
+      <label>Nº de zonas<input id="nz" type="number" value="14" min="1" max="60"></label>
+      <button class="pri" id="copy">Copiar</button><span class="mut" id="copied"></span>
+    </div>
+    <textarea id="code" readonly style="margin-top:8px"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Isso funciona neste ativo? Teste de reação</h2>
+    <p class="mut">Para cada dia passado, monta o mapa só com dados anteriores e mede se o preço reagiu ao tocar a zona (andou a favor antes de atravessar a mesma distância). Compara com níveis sorteados perto dali. Exige arquivo intraday.</p>
+    <div class="row">
+      <label>Dias testados<input id="bdays" type="number" value="120" min="20" max="500"></label>
+      <label>Reação (% ATR diário)<input id="react" type="number" value="15" min="3" max="60"></label>
+      <button class="pri" id="bt">Rodar teste</button>
+    </div>
+    <div id="btout"></div>
+  </section>
+</div>
+
+<section class="card">
+  <details>
+    <summary>Cálculo manual (sem arquivo)</summary>
+    <p class="mut">A = início do movimento, B = fim do movimento, C = fim da correção (opcional, para projeções). Use o mesmo tick do ativo escolhido.</p>
+    <div class="row">
+      <label>A<input id="ma" type="number" step="any"></label>
+      <label>B<input id="mb" type="number" step="any"></label>
+      <label>C<input id="mc" type="number" step="any"></label>
+    </div>
+    <div class="scroll"><table id="manual"></table></div>
+  </details>
+</section>
+
+<p class="mut">Os níveis são cálculos sobre preços passados, não previsão nem recomendação. Em futuros, use sempre a mesma série (ajustada ou não ajustada): os níveis mudam de uma para outra.</p>
+</main>
+<script>/* FiboMap – motor de cálculo (funções puras, sem DOM).
+   Datas/horas são tratadas como "relógio de parede" do arquivo, guardadas em ms UTC. */
+(function (root) {
+'use strict';
+const DAY = 86400000;
+const TFS = ['5', '15', '30', '60', '240', 'D', 'W', 'M'];
+const TF_NAME = { 5: '5m', 15: '15m', 30: '30m', 60: '60m', 240: '240m', D: 'Diário', W: 'Semanal', M: 'Mensal' };
+const TF_WEIGHT = { 5: 0.7, 15: 1, 30: 1.5, 60: 2, 240: 2.5, D: 3, W: 4, M: 5 };
+const RET = [0.236, 0.382, 0.5, 0.618, 0.786];
+const EXT = [1.272, 1.618, 2.0, 2.618];
+const PROJ = [0.618, 1.0, 1.618];
+const RATIO_WEIGHT = r => [0.382, 0.5, 0.618, 1.0, 1.618].includes(r) ? 1 : 0.7;
+const tfMinutes = tf => tf === 'D' ? 1440 : tf === 'W' ? 10080 : tf === 'M' ? 43200 : +tf;
+
+function roundTick(p, tick) {
+  const dec = (String(tick).split('.')[1] || '').length;
+  return +(Math.round(p / tick + 1e-9) * tick).toFixed(dec);
+}
+
+/* ---------- leitura de CSV (Profit, MT5, TradingView, genérico) ---------- */
+function splitLine(l, d) {
+  if (l.indexOf('"') < 0) return l.split(d).map(s => s.trim());
+  const out = []; let cur = '', q = false;
+  for (const ch of l) {
+    if (ch === '"') q = !q;
+    else if (ch === d && !q) { out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f<>]/g, '').trim();
+const DATE_RE = /^(\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}[.\-\/]\d{2}[.\-\/]\d{2})/;
+
+function parseTime(d, t, tz) {
+  let m, y, mo, da, H = 0, M = 0, S = 0;
+  d = d.trim();
+  if (/^\d{9,13}$/.test(d)) {                        // unix
+    const ms = d.length > 10 ? +d : +d * 1000;
+    return ms + tz * 3600000;
+  }
+  if ((m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))) { da = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+  else if ((m = d.match(/^(\d{4})[.\-\/](\d{2})[.\-\/](\d{2})/))) { y = +m[1]; mo = +m[2]; da = +m[3]; }
+  else return NaN;
+  const tm = (t || d.slice(m[0].length)).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (tm) { H = +tm[1]; M = +tm[2]; S = +(tm[3] || 0); }
+  if (mo < 1 || mo > 12 || da < 1 || da > 31) return NaN;
+  return Date.UTC(y, mo - 1, da, H, M, S);
+}
+
+/* decide o separador decimal olhando TODOS os preços do arquivo */
+function numberParser(samples, delim, tick) {
+  let comma = false, dotOnly = 0, dotThousand = 0, both = null;
+  for (const s of samples) {
+    const c = s.lastIndexOf(','), p = s.lastIndexOf('.');
+    if (c >= 0 && p >= 0) { both = c > p ? 'br' : 'us'; break; }
+    if (c >= 0) comma = true;
+    if (p >= 0) { dotOnly++; if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) dotThousand++; }
+  }
+  let mode = both;
+  if (!mode) {
+    if (comma) mode = 'br';
+    else if (dotOnly && dotOnly === dotThousand && (delim === ';' || tick >= 1)) mode = 'br';
+    else mode = 'us';
+  }
+  return mode === 'br'
+    ? s => Number(s.replace(/\./g, '').replace(',', '.'))
+    : s => Number(s.replace(/,/g, ''));
+}
+
+function parseCSV(text, opts) {
+  const tick = (opts && opts.tick) || 0.01;
+  const tz = opts && opts.tz != null ? opts.tz : -3;
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error('Arquivo vazio ou com uma única linha.');
+  const delim = ['\t', ';', ','].map(d => [d, lines[1].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const first = splitLine(lines[0], delim).map(norm);
+  let col = {}, start = 0;
+  const find = re => first.findIndex(h => re.test(h));
+  if (find(/^(abertura|open)/) >= 0) {
+    start = 1;
+    col = {
+      d: find(/^(data|date|time|datetime)/), t: find(/^(hora|time)$/),
+      o: find(/^(abertura|open)/), h: find(/^(maxima|maximo|high)/),
+      l: find(/^(minima|minimo|low)/), c: find(/^(fechamento|close|ultimo|last)/)
+    };
+    if (col.t === col.d) col.t = -1;
+  } else {                                           // sem cabeçalho
+    const f = splitLine(lines[0], delim);
+    const di = f.findIndex(x => DATE_RE.test(x));
+    if (di < 0) throw new Error('Não encontrei a coluna de data. Cabeçalho esperado: Data;Hora;Abertura;Máxima;Mínima;Fechamento');
+    const ti = /^\d{1,2}:\d{2}/.test(f[di + 1] || '') ? di + 1 : -1;
+    const b = (ti >= 0 ? ti : di) + 1;
+    col = { d: di, t: ti, o: b, h: b + 1, l: b + 2, c: b + 3 };
+  }
+  for (const k of ['d', 'o', 'h', 'l', 'c'])
+    if (col[k] < 0) throw new Error('Coluna obrigatória ausente no CSV (data, abertura, máxima, mínima, fechamento).');
+  const rows = lines.slice(start).map(l => splitLine(l, delim));
+  const samples = [];
+  for (const r of rows) for (const k of ['o', 'h', 'l', 'c']) if (r[col[k]]) samples.push(r[col[k]]);
+  const num = numberParser(samples, delim, tick);
+  const map = new Map(); let skipped = 0;
+  for (const r of rows) {
+    const t = parseTime(r[col.d] || '', col.t >= 0 ? r[col.t] : '', tz);
+    const o = num(r[col.o] || ''), h = num(r[col.h] || ''), l = num(r[col.l] || ''), c = num(r[col.c] || '');
+    if (!isFinite(t) || !(o > 0) || !(h > 0) || !(l > 0) || !(c > 0) || h < l || h < Math.max(o, c) - tick / 2 || l > Math.min(o, c) + tick / 2) { skipped++; continue; }
+    map.set(t, { t, o, h, l, c });
+  }
+  const bars = [...map.values()].sort((a, b) => a.t - b.t);
+  if (bars.length < 2) throw new Error('Nenhuma linha válida. Confira o formato de datas e preços.');
+  return { bars, skipped, base: baseMinutes(bars) };
+}
+
+function baseMinutes(bars) {
+  const count = new Map();
+  for (let i = 1; i < bars.length; i++) {
+    const m = Math.round((bars[i].t - bars[i - 1].t) / 60000);
+    count.set(m, (count.get(m) || 0) + 1);
+  }
+  const mode = [...count].sort((a, b) => b[1] - a[1])[0][0];
+  return mode >= 40000 ? 43200 : mode >= 10080 ? 10080 : mode >= 1440 ? 1440 : mode;
+}
+
+/* ---------- reamostragem ---------- */
+function bucket(t, tf) {
+  if (tf === 'D') return Math.floor(t / DAY) * DAY;
+  if (tf === 'W') { const d = Math.floor(t / DAY); return (d - ((d + 3) % 7)) * DAY; }  // segunda-feira
+  if (tf === 'M') { const x = new Date(t); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1); }
+  const day = Math.floor(t / DAY) * DAY, step = +tf * 60000;
+  return day + Math.floor((t - day) / step) * step;
+}
+function resample(bars, tf) {
+  const out = []; let cur = null;
+  for (const b of bars) {
+    const k = bucket(b.t, tf);
+    if (!cur || cur.t !== k) { cur = { t: k, o: b.o, h: b.h, l: b.l, c: b.c }; out.push(cur); }
+    else { if (b.h > cur.h) cur.h = b.h; if (b.l < cur.l) cur.l = b.l; cur.c = b.c; }
+  }
+  return out;
+}
+/* junta arquivos: o de base mais grossa dá o histórico, o mais fino sobrepõe o trecho recente */
+function seriesFor(datasets, tf) {
+  const ok = datasets.filter(d => d.base <= tfMinutes(tf) || (tf === 'M' && d.base <= 43200))
+    .sort((a, b) => b.base - a.base);
+  if (!ok.length) return [];
+  const map = new Map();
+  ok.forEach((d, n) => {
+    const r = resample(d.bars, tf);
+    for (let i = n && r.length > 1 ? 1 : 0; i < r.length; i++) map.set(r[i].t, r[i]); // 1º candle do arquivo fino pode estar incompleto
+  });
+  return [...map.values()].sort((a, b) => a.t - b.t);
+}
+/* dias em comum com máxima/mínima diferentes = séries ajustada x não ajustada misturadas */
+function checkMix(datasets, tick) {
+  if (datasets.length < 2) return 0;
+  const days = datasets.map(d => new Map(resample(d.bars, 'D').slice(1, -1).map(b => [b.t, b])));
+  let bad = 0;
+  for (let i = 1; i < days.length; i++)
+    for (const [t, b] of days[i]) {
+      const a = days[0].get(t);
+      if (a && (Math.abs(a.h - b.h) > 4 * tick && Math.abs(a.l - b.l) > 4 * tick)) bad++;
+    }
+  return bad;
+}
+
+/* ---------- ATR e ZigZag causal ---------- */
+function atr(bars, n = 14) {
+  const out = new Array(bars.length); let v = 0;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i], pc = i ? bars[i - 1].c : b.o;
+    const tr = Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc));
+    v = i < n ? (v * i + tr) / (i + 1) : (v * (n - 1) + tr) / n;
+    out[i] = v;
+  }
+  return out;
+}
+/* Um pivô só é confirmado quando o preço anda k×ATR contra ele. Usa apenas candles passados. */
+function zigzag(bars, k) {
+  const a = atr(bars), pivots = [];
+  if (bars.length < 15) return { pivots, developing: null };
+  let dir = 0, hi = 0, lo = 0, ext = 0;
+  const P = (i, type) => ({ i, t: bars[i].t, type, price: type === 'H' ? bars[i].h : bars[i].l });
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i], thr = k * a[i];
+    if (dir === 0) {
+      if (b.h > bars[hi].h) hi = i;
+      if (b.l < bars[lo].l) lo = i;
+      if (bars[hi].h - bars[lo].l >= thr && hi !== lo) {
+        if (hi > lo) { pivots.push(P(lo, 'L')); dir = 1; ext = hi; }
+        else { pivots.push(P(hi, 'H')); dir = -1; ext = lo; }
+      }
+    } else if (dir === 1) {
+      if (b.h >= bars[ext].h) ext = i;
+      else if (bars[ext].h - b.l >= thr) { pivots.push(P(ext, 'H')); dir = -1; ext = i; }
+    } else {
+      if (b.l <= bars[ext].l) ext = i;
+      else if (b.h - bars[ext].l >= thr) { pivots.push(P(ext, 'L')); dir = 1; ext = i; }
+    }
+  }
+  return { pivots, developing: dir ? P(ext, dir === 1 ? 'H' : 'L') : null };
+}
+
+/* ---------- níveis ---------- */
+function levelsFromLegs(zz, tf, atrNow) {
+  const out = [], p = zz.pivots, E = zz.developing;
+  const n = p.length; if (!n || !E) return out;
+  const B = p[n - 1], A = p[n - 2], X = p[n - 3], W = p[n - 4];
+  const add = (price, kind, ratio, from, to, via, forming) => {
+    if (price > 0) out.push({ price, tf, kind, ratio, from: from.price, to: to.price, via: via ? via.price : null,
+      fromT: from.t, toT: to.t, forming: !!forming, up: to.price > from.price });
+  };
+  const ret = (a, b, forming) => RET.forEach(r => add(b.price - r * (b.price - a.price), 'ret', r, a, b, null, forming));
+  const ext = (a, b) => EXT.forEach(r => add(a.price + r * (b.price - a.price), 'ext', r, a, b));
+  const proj = (a, b, c, forming) => PROJ.forEach(r => add(c.price + r * (b.price - a.price), 'proj', r, a, b, c, forming));
+  if (Math.abs(E.price - B.price) >= atrNow) ret(B, E, true);
+  if (A) { ret(A, B); ext(A, B); proj(A, B, E, true); }
+  if (X) { ret(X, A); proj(X, A, B); }
+  if (W) ret(W, X);
+  return out;
+}
+function fibPivots(daily) {
+  const d = daily[daily.length - 1]; if (!d) return [];
+  const pp = (d.h + d.l + d.c) / 3, r = d.h - d.l;
+  return [['PP', 0], ['R1', .382], ['R2', .618], ['R3', 1], ['S1', -.382], ['S2', -.618], ['S3', -1]]
+    .map(([name, k]) => ({ price: pp + k * r, tf: 'D', kind: 'pivot', ratio: Math.abs(k), name, from: d.l, to: d.h, via: d.c, fromT: d.t, toT: d.t }));
+}
+function label(l) {
+  if (l.kind === 'pivot') return 'Pivot Fib ' + l.name;
+  const k = { ret: 'Retr', ext: 'Ext', proj: 'Proj' }[l.kind];
+  return `${TF_NAME[l.tf]} ${k} ${(l.ratio * 100).toFixed(1).replace('.0', '')}%${l.forming ? '*' : ''}`;
+}
+const legKey = l => l.kind === 'pivot' ? 'pivot' : [l.from, l.to].join('>');
+
+/* a mesma perna vista em dois tempos gráficos conta uma vez (fica a do tempo maior) */
+function dedupe(levels) {
+  const m = new Map();
+  for (const l of levels) {
+    const k = l.kind === 'pivot' ? 'p' + l.name : [l.kind, l.ratio, l.from, l.to, l.via].join('|');
+    const old = m.get(k);
+    if (!old || TF_WEIGHT[l.tf] > TF_WEIGHT[old.tf]) m.set(k, l);
+  }
+  return [...m.values()];
+}
+function cluster(levels, tol, tick) {
+  let rest = [...levels].sort((a, b) => a.price - b.price);
+  const zones = [];
+  const score = ms => {
+    const best = new Map();
+    for (const l of ms) {
+      const w = TF_WEIGHT[l.tf] * (l.kind === 'pivot' ? 0.7 : RATIO_WEIGHT(l.ratio)) * (l.forming ? 0.7 : 1);
+      const k = legKey(l);
+      if (!best.has(k) || w > best.get(k)) best.set(k, w);
+    }
+    return { legs: best.size, score: [...best.values()].reduce((s, x) => s + x, 0) };
+  };
+  while (rest.length) {
+    let top = null;
+    for (let i = 0; i < rest.length; i++) {
+      let j = i; while (j + 1 < rest.length && rest[j + 1].price - rest[i].price <= tol) j++;
+      const ms = rest.slice(i, j + 1), s = score(ms), width = rest[j].price - rest[i].price;
+      if (s.legs >= 2 && (!top || s.score > top.score + 1e-9 || (Math.abs(s.score - top.score) < 1e-9 && width < top.width)))
+        top = { i, j, ms, width, ...s };
+    }
+    if (!top) break;
+    let num = 0, den = 0;
+    for (const l of top.ms) { const w = TF_WEIGHT[l.tf] * (l.kind === 'pivot' ? 0.7 : RATIO_WEIGHT(l.ratio)); num += w * l.price; den += w; }
+    zones.push({ price: roundTick(num / den, tick), lo: roundTick(top.ms[0].price, tick),
+      hi: roundTick(top.ms[top.ms.length - 1].price, tick), score: +top.score.toFixed(2), legs: top.legs, members: top.ms });
+    rest.splice(top.i, top.j - top.i + 1);
+  }
+  return zones.sort((a, b) => b.price - a.price);
+}
+
+/* ---------- análise completa ---------- */
+const MAXBARS = 5000;
+function prepare(datasets) {
+  const s = {};
+  for (const tf of TFS) s[tf] = seriesFor(datasets, tf);
+  return s;
+}
+function lowerBound(bars, t) {
+  let a = 0, b = bars.length;
+  while (a < b) { const m = (a + b) >> 1; if (bars[m].t < t) a = m + 1; else b = m; }
+  return a;
+}
+/* somente candles anteriores ao pregão `cutoff`; semana/mês parciais são refeitos com os diários */
+function before(series, tf, cutoff) {
+  const all = series[tf];
+  let out = all.slice(Math.max(0, lowerBound(all, cutoff) - MAXBARS), lowerBound(all, cutoff));
+  if ((tf === 'W' || tf === 'M') && out.length && series.D.length) {
+    const key = out[out.length - 1].t;
+    if (bucket(cutoff, tf) === key) {
+      const d = series.D.slice(lowerBound(series.D, key), lowerBound(series.D, cutoff));
+      out.pop(); if (d.length) out.push(...resample(d, tf));
+    }
+  }
+  return out;
+}
+function analyze(series, cfg, cutoff) {
+  const tfs = {}, all = [];
+  for (const tf of cfg.tfs) {
+    const bars = before(series, tf, cutoff);
+    if (bars.length < 20) { tfs[tf] = { bars, skipped: true }; continue; }
+    const zz = zigzag(bars, cfg.k), a = atr(bars);
+    const levels = levelsFromLegs(zz, tf, a[a.length - 1]);
+    tfs[tf] = { bars, zz, levels, atr: a[a.length - 1] };
+    all.push(...levels);
+  }
+  const daily = before(series, 'D', cutoff);
+  if (!daily.length) throw new Error('Sem dados anteriores à data do pregão escolhida.');
+  const atrD = atr(daily)[daily.length - 1];
+  const lastBars = cfg.tfs.map(tf => tfs[tf].bars).concat([daily]).filter(b => b.length);
+  const finest = lastBars[0];
+  const lastClose = finest[finest.length - 1].c;
+  if (cfg.pivots) all.push(...fibPivots(daily.filter(d => d.t < bucket(cutoff, 'D'))));
+  const levels = dedupe(all);
+  const tol = Math.max(cfg.tol || atrD * cfg.tolAtr, cfg.tick * 2);
+  return { tfs, levels, zones: cluster(levels, tol, cfg.tick), tol, atrD, lastClose, prevDay: daily[daily.length - 1] };
+}
+
+/* ---------- teste de reação: zonas x níveis aleatórios ---------- */
+function touchOutcome(day, level, R) {
+  const open = day[0].o;
+  if (Math.abs(open - level) < R / 2) return null;       // abriu em cima do nível
+  const sup = open > level;
+  for (let i = 0; i < day.length; i++) {
+    const b = day[i];
+    if (sup ? b.l > level : b.h < level) continue;
+    if (sup ? b.l <= level - R : b.h >= level + R) return 0;
+    if (sup ? b.c >= level + R : b.c <= level - R) return 1; // no candle do toque só o fechamento é confiável
+    for (let j = i + 1; j < day.length; j++) {
+      const x = day[j];
+      const fail = sup ? x.l <= level - R : x.h >= level + R;
+      const win = sup ? x.h >= level + R : x.l <= level - R;
+      if (fail && win) return null;                       // ordem desconhecida dentro do candle
+      if (fail) return 0;
+      if (win) return 1;
+    }
+    return null;
+  }
+  return null;
+}
+function rng(seed) { return () => (seed = (seed * 48271) % 2147483647) / 2147483647; }
+function backtest(datasets, series, cfg, opts) {
+  const o = Object.assign({ days: 120, react: 0.15, controls: 20, minHistory: 60, seed: 7 }, opts);
+  const fine = datasets.filter(d => d.base <= 60).sort((a, b) => a.base - b.base)[0];
+  if (!fine) throw new Error('O teste precisa de um arquivo intraday (60 minutos ou menor).');
+  const days = []; let cur = null;
+  for (const b of fine.bars) {
+    const k = bucket(b.t, 'D');
+    if (!cur || cur.k !== k) days.push(cur = { k, bars: [] });
+    cur.bars.push(b);
+  }
+  const rand = rng(o.seed), real = { w: 0, n: 0 }, ctl = { w: 0, n: 0 };
+  let used = 0;
+  for (const day of days.slice(1).slice(-o.days)) {
+    if (lowerBound(series.D, day.k) < o.minHistory) continue;
+    const r = analyze(series, cfg, day.k), R = o.react * r.atrD; used++;
+    for (const z of r.zones) {
+      if (Math.abs(z.price - day.bars[0].o) > 1.5 * r.atrD) continue;
+      const x = touchOutcome(day.bars, z.price, R);
+      if (x !== null) { real.n++; real.w += x; }
+      for (let c = 0; c < o.controls; c++) {
+        const shift = (0.25 + 0.75 * rand()) * r.atrD * (rand() < 0.5 ? -1 : 1);
+        const y = touchOutcome(day.bars, roundTick(z.price + shift, cfg.tick), R);
+        if (y !== null) { ctl.n++; ctl.w += y; }
+      }
+    }
+  }
+  const p = real.n ? real.w / real.n : 0, q = ctl.n ? ctl.w / ctl.n : 0;
+  const z = real.n && q > 0 && q < 1 ? (p - q) / Math.sqrt(q * (1 - q) / real.n) : 0;
+  return { days: used, real, ctl, p, q, z };
+}
+
+const api = { TFS, TF_NAME, RET, EXT, PROJ, DAY, roundTick, parseCSV, resample, seriesFor, checkMix, atr, zigzag,
+  levelsFromLegs, fibPivots, cluster, dedupe, label, prepare, before, analyze, touchOutcome, backtest, bucket };
+if (typeof module !== 'undefined') module.exports = api; else root.Fibo = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>(() => {
+'use strict';
+const F = window.Fibo, $ = id => document.getElementById(id);
+const ASSETS = { 'WIN (mini índice)': 5, 'WDO (mini dólar)': 0.5, 'Ouro XAUUSD': 0.01, 'Ouro GC': 0.1, 'BTC': 0.01, 'US500 (CFD)': 0.1, 'ES (futuro S&P)': 0.25, 'UT100 (CFD)': 0.1, 'NQ (futuro Nasdaq)': 0.25, 'Outro': 0.01 };
+const DEFAULT_TFS = ['15', '60', 'D', 'W', 'M'];
+let datasets = [], series = null, result = null, isDemo = false;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tick = () => Math.max(+$('tick').value || 0.01, 1e-8);
+const fmt = p => p.toLocaleString('pt-BR', { minimumFractionDigits: (String(tick()).split('.')[1] || '').length, maximumFractionDigits: (String(tick()).split('.')[1] || '').length });
+const when = (t, tf) => new Date(t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit' }, +tf ? { hour: '2-digit', minute: '2-digit' } : {}));
+const say = (cls, text) => { $('msg').insertAdjacentHTML('beforeend', `<div class="${cls}">${esc(text)}</div>`); };
+
+Object.keys(ASSETS).forEach(a => $('asset').add(new Option(a, a)));
+F.TFS.forEach(tf => $('tfs').insertAdjacentHTML('beforeend', `<label class="chk"><input type="checkbox" id="tf${tf}" ${DEFAULT_TFS.includes(tf) ? 'checked' : ''}> ${F.TF_NAME[tf]}</label>`));
+
+/* preferências e campos manuais ficam neste navegador */
+const KEYS = ['asset', 'tick', 'k', 'tolAtr', 'tol', 'tz', 'pivots', 'nz', 'fmt', 'bdays', 'react', 'range', 'ma', 'mb', 'mc', ...F.TFS.map(t => 'tf' + t)];
+const snapshot = () => Object.fromEntries(KEYS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value]));
+function restore(s) { for (const k of KEYS) if (s && s[k] !== undefined) { if ($(k).type === 'checkbox') $(k).checked = s[k]; else $(k).value = s[k]; } }
+$('tick').value = 5;
+let saved = null; try { saved = JSON.parse(localStorage.getItem('fibomap')); } catch (e) {}
+const boot = d => { restore(d && d.ma !== undefined ? d : saved); manual(); };
+const save = () => { try { localStorage.setItem('fibomap', JSON.stringify(snapshot())); } catch (e) {} };
+
+const config = () => ({
+  tfs: F.TFS.filter(t => $('tf' + t).checked), k: +$('k').value || 3, tolAtr: (+$('tolAtr').value || 10) / 100,
+  tol: +$('tol').value || 0, tick: tick(), pivots: $('pivots').checked
+});
+const cutoff = () => { const v = $('date').value; return v ? Date.parse(v + 'T00:00:00Z') : 0; };
+
+function load(list, demo) {
+  datasets = list; isDemo = demo; series = F.prepare(datasets);
+  const last = Math.max(...datasets.map(d => d.bars[d.bars.length - 1].t));
+  let next = F.bucket(last, 'D') + F.DAY;
+  if (!$('asset').value.startsWith('BTC')) while ([0, 6].includes(new Date(next).getUTCDay())) next += F.DAY;
+  $('date').value = new Date(next).toISOString().slice(0, 10);
+  run();
+}
+
+$('files').addEventListener('change', async e => {
+  $('msg').innerHTML = ''; const list = [];
+  for (const file of e.target.files) {
+    try {
+      const buf = await file.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf);
+      if (text.includes('\u0000')) text = new TextDecoder('utf-16le').decode(buf);
+      const r = F.parseCSV(text, { tick: tick(), tz: +$('tz').value });
+      const b = r.bars[r.bars.length - 1];
+      say('mut', `${file.name}: ${r.bars.length} candles de ${r.base >= 1440 ? (r.base >= 40000 ? 'mês' : r.base >= 10080 ? 'semana' : 'dia') : r.base + ' min'}. Último: ${when(b.t, r.base < 1440 ? '5' : 'D')} A ${fmt(b.o)} · Máx ${fmt(b.h)} · Mín ${fmt(b.l)} · F ${fmt(b.c)}${r.skipped ? ` · ${r.skipped} linhas ignoradas` : ''}`);
+      list.push(r);
+    } catch (err) { say('err', file.name + ': ' + err.message); }
+  }
+  if (list.length) {
+    load(list, false);
+    const bad = F.checkMix(list, tick());
+    if (bad > 2) say('warn', `Os arquivos discordam em máxima e mínima em ${bad} dias. Provável mistura de série ajustada com não ajustada (ou contratos diferentes).`);
+  }
+});
+
+$('demo').addEventListener('click', () => {
+  $('msg').innerHTML = '';
+  let s = 42; const r = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  const bars = [], t5 = tick(); let p = 180000, drift = 0, t = Date.UTC(2025, 0, 6, 9, 0);
+  while (t < Date.UTC(2026, 11, 24)) {
+    const d = new Date(t);
+    if (d.getUTCDay() % 6 === 0) { t += F.DAY; continue; }
+    if (d.getUTCHours() === 9 && d.getUTCMinutes() === 0) drift = (r() - 0.5) * 40;
+    const o = p, c = F.roundTick(o + drift + (r() - 0.5) * 420, t5);
+    bars.push({ t, o, c, h: F.roundTick(Math.max(o, c) + r() * 120, t5), l: F.roundTick(Math.min(o, c) - r() * 120, t5) });
+    p = c; t += 15 * 60000;
+    if (new Date(t).getUTCHours() >= 18) t = F.bucket(t, 'D') + F.DAY + 9 * 3600000;
+  }
+  load([{ bars, base: 15, skipped: 0 }], true);
+});
+
+function run() {
+  if (!datasets.length) return;
+  $('msg').querySelectorAll('.err,.warn').forEach(e => e.remove());
+  try {
+    result = F.analyze(series, config(), cutoff() || Infinity);
+  } catch (e) { say('err', e.message); $('out').hidden = true; return; }
+  if (isDemo) say('warn', 'DADOS FICTÍCIOS, gerados ao acaso só para mostrar a tela. Não use estes níveis.');
+  const skipped = config().tfs.filter(t => result.tfs[t].skipped).map(t => F.TF_NAME[t]);
+  if (skipped.length) say('warn', 'Sem candles suficientes (mínimo 20) para: ' + skipped.join(', '));
+  $('out').hidden = false; $('btout').innerHTML = '';
+  const d = result.prevDay;
+  $('stats').innerHTML = [['Último preço', fmt(result.lastClose)], ['Máx. anterior', fmt(d.h)], ['Mín. anterior', fmt(d.l)], ['Fech. anterior', fmt(d.c)], ['ATR diário', fmt(F.roundTick(result.atrD, tick()))], ['Largura da zona', fmt(F.roundTick(result.tol, tick()))], ['Base até', when(d.t, 'D')]]
+    .map(([a, v]) => `<div><span class="mut">${a}</span><b>${v}</b></div>`).join('');
+  const sel = $('chartTf'), cur = sel.value;
+  sel.innerHTML = ''; config().tfs.filter(t => !result.tfs[t].skipped).forEach(t => sel.add(new Option(F.TF_NAME[t], t)));
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur; else if (result.tfs.D && !result.tfs.D.skipped) sel.value = 'D';
+  zonesTable(); chart(); exportCode();
+}
+
+function visibleZones() {
+  const m = (+$('range').value) * result.atrD;
+  return result.zones.filter(z => Math.abs(z.price - result.lastClose) <= m);
+}
+const topScore = () => { const s = visibleZones().map(z => z.score).sort((a, b) => b - a); return s[Math.min(4, s.length - 1)] || 0; };
+
+function zonesTable() {
+  const zs = visibleZones(), cut = topScore();
+  const priceRow = `<tr class="price"><td colspan="6">▶ último ${fmt(result.lastClose)}</td></tr>`;
+  let html = '<tr><th class="l">Tipo</th><th>Preço</th><th>Faixa</th><th>Distância</th><th>Força</th><th class="l">O que se encontra ali</th></tr>', put = false;
+  for (const z of zs) {
+    if (!put && z.price < result.lastClose) { html += priceRow; put = true; }
+    const res = z.price >= result.lastClose, dist = z.price - result.lastClose;
+    html += `<tr class="${z.score >= cut ? 'strong' : ''}"><td class="l ${res ? 'res' : 'sup'}">${res ? 'Resistência' : 'Suporte'}</td><td><b>${fmt(z.price)}</b></td><td>${z.lo === z.hi ? '—' : fmt(z.lo) + ' – ' + fmt(z.hi)}</td><td>${dist > 0 ? '+' : ''}${fmt(F.roundTick(dist, tick()))}</td><td>${z.score.toFixed(1).replace('.', ',')}</td><td class="l">${esc([...new Set(z.members.map(F.label))].join(' · '))}</td></tr>`;
+  }
+  if (!put) html += priceRow;
+  $('zones').innerHTML = zs.length ? html : '<tr><td class="l">Nenhuma confluência nesta faixa. Aumente a faixa ou a largura da zona.</td></tr>';
+}
+
+function chart() {
+  const tf = $('chartTf').value, data = result.tfs[tf];
+  if (!data || data.skipped) return;
+  const cv = $('cv'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const N = Math.max(40, Math.min(data.bars.length, Math.floor((W - 90) / 6))), first = Math.max(0, data.bars.length - N), bars = data.bars.slice(first);
+  let lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h));
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const x = i => 4 + (i - first + 0.5) * (W - 90) / bars.length, y = p => 6 + (hi - p) / (hi - lo) * (H - 12);
+  g.clearRect(0, 0, W, H); g.font = '11px system-ui';
+  const cut = topScore(); let lastY = -20;
+  for (const z of visibleZones()) {
+    if (z.price < lo || z.price > hi) continue;
+    const c = css(z.price >= result.lastClose ? '--res' : '--sup'), strong = z.score >= cut;
+    g.globalAlpha = strong ? 0.25 : 0.1; g.fillStyle = c; g.fillRect(0, y(z.hi) - 1, W - 82, y(z.lo) - y(z.hi) + 2);
+    g.globalAlpha = strong ? 1 : 0.55; g.fillRect(0, y(z.price), W - 82, strong ? 1.4 : 0.7);
+    if (y(z.price) - lastY > 11) { g.fillText(fmt(z.price), W - 78, y(z.price) + 4); lastY = y(z.price); }
+    g.globalAlpha = 1;
+  }
+  const w = Math.max(1, (W - 90) / bars.length * 0.6);
+  bars.forEach((b, j) => {
+    const X = x(first + j); g.fillStyle = css(b.c >= b.o ? '--sup' : '--res');
+    g.fillRect(X - 0.5, y(b.h), 1, y(b.l) - y(b.h));
+    g.fillRect(X - w / 2, y(Math.max(b.o, b.c)), w, Math.max(1, Math.abs(y(b.o) - y(b.c))));
+  });
+  const piv = data.zz.pivots, all = data.zz.developing ? piv.concat(data.zz.developing) : piv;
+  const offset = data.bars.length - bars.length;
+  g.strokeStyle = css('--acc'); g.lineWidth = 1.5; g.beginPath();
+  all.filter(p => p.i >= offset - 0).forEach((p, j) => { const X = x(p.i - offset + first), Y = y(p.price); j ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+  g.stroke();
+
+  const rows = all.slice(-5).reverse();
+  $('anchors').innerHTML = '<tr><th class="l">Âncora</th><th>Preço</th><th>Data</th><th class="l">Situação</th></tr>' + rows.map(p =>
+    `<tr><td class="l">${p.type === 'H' ? 'Topo' : 'Fundo'}</td><td>${fmt(p.price)}</td><td>${when(p.t, tf)}</td><td class="l">${data.zz.developing === p ? 'em formação' : 'confirmado'}</td></tr>`).join('');
+  $('levels').innerHTML = '<tr><th class="l">Nível</th><th>Preço</th><th>De (A)</th><th>Até (B)</th><th>C</th></tr>' + [...data.levels].sort((a, b) => b.price - a.price).map(l =>
+    `<tr><td class="l">${F.label(l)}</td><td>${fmt(F.roundTick(l.price, tick()))}</td><td>${fmt(l.from)}</td><td>${fmt(l.to)}</td><td>${l.via == null ? '' : fmt(l.via)}</td></tr>`).join('');
+}
+
+function exportCode() {
+  if (!result) return;
+  const zs = [...result.zones].sort((a, b) => Math.abs(a.price - result.lastClose) - Math.abs(b.price - result.lastClose))
+    .slice(0, (+$('nz').value || 14) * 2).sort((a, b) => b.score - a.score).slice(0, +$('nz').value || 14).sort((a, b) => b.price - a.price);
+  const items = zs.map(z => ({ p: z.price, res: z.price >= result.lastClose, name: `F${z.score.toFixed(0)} ${[...new Set(z.members.map(l => l.kind === 'pivot' ? 'Pv' : F.TF_NAME[l.tf]))].slice(0, 3).join('/')}`, strong: z.score >= topScore() }));
+  const day = $('date').value, kind = $('fmt').value;
+  let code = '';
+  if (kind === 'ntsl') code = `// FiboMap ${day}\nbegin\n  if LastBarOnChart then\n  begin\n` + items.map(i => `    HorizontalLineCustom(${i.p}, ${i.res ? 'clRed' : 'clLime'}, ${i.strong ? 2 : 1}, 0, "${i.name}", 8, tpTopRight);`).join('\n') + '\n  end;\nend;';
+  else if (kind === 'pine') code = `//@version=6\nindicator("FiboMap ${day}", overlay=true, max_lines_count=100, max_labels_count=100)\nlvl(float p, color c, int w, string t) =>\n    line.new(bar_index - 1, p, bar_index, p, extend=extend.both, color=c, width=w)\n    label.new(bar_index + 5, p, t + "  " + str.tostring(p), style=label.style_none, textcolor=c)\nif barstate.islast\n` + items.map(i => `    lvl(${i.p}, ${i.res ? 'color.red' : 'color.green'}, ${i.strong ? 2 : 1}, "${i.name}")`).join('\n');
+  else if (kind === 'mql') code = `// FiboMap ${day} - salve em MQL5/Scripts, compile e arraste no gráfico\nvoid Lvl(int n,double p,color c,int w,string t){\n   string id="FiboMap"+(string)n; ObjectDelete(0,id);\n   ObjectCreate(0,id,OBJ_HLINE,0,0,p);\n   ObjectSetInteger(0,id,OBJPROP_COLOR,c); ObjectSetInteger(0,id,OBJPROP_WIDTH,w);\n   ObjectSetString(0,id,OBJPROP_TEXT,t); ObjectSetString(0,id,OBJPROP_TOOLTIP,t);\n}\nvoid OnStart(){\n   ObjectsDeleteAll(0,"FiboMap");\n` + items.map((i, n) => `   Lvl(${n},${i.p},${i.res ? 'clrRed' : 'clrGreen'},${i.strong ? 2 : 1},"${i.name}");`).join('\n') + '\n}';
+  else code = 'preco;tipo;forca_e_tempos\n' + items.map(i => `${String(i.p).replace('.', ',')};${i.res ? 'resistencia' : 'suporte'};${i.name}`).join('\n');
+  $('code').value = code;
+}
+
+function manual() {
+  const A = +$('ma').value, B = +$('mb').value, C = +$('mc').value;
+  if (!(A > 0 && B > 0) || A === B) { $('manual').innerHTML = ''; return; }
+  const rows = [];
+  F.RET.forEach(r => rows.push(['Retração', r, B - r * (B - A)]));
+  F.EXT.forEach(r => rows.push(['Extensão', r, A + r * (B - A)]));
+  if (C > 0) F.PROJ.forEach(r => rows.push(['Projeção', r, C + r * (B - A)]));
+  $('manual').innerHTML = '<tr><th class="l">Tipo</th><th>%</th><th>Preço</th></tr>' + rows.filter(r => r[2] > 0).sort((a, b) => b[2] - a[2])
+    .map(([k, r, p]) => `<tr><td class="l">${k}</td><td>${(r * 100).toFixed(1).replace('.', ',')}</td><td><b>${fmt(F.roundTick(p, tick()))}</b></td></tr>`).join('');
+}
+
+$('bt').addEventListener('click', () => {
+  $('btout').innerHTML = '<p class="mut">Calculando…</p>';
+  setTimeout(() => {
+    try {
+      const r = F.backtest(datasets, series, config(), { days: +$('bdays').value || 120, react: (+$('react').value || 15) / 100 });
+      if (r.real.n < 30) { $('btout').innerHTML = `<div class="warn">Só ${r.real.n} toques em ${r.days} dias: amostra pequena demais para concluir. Carregue mais histórico.</div>`; return; }
+      const pc = v => (v * 100).toFixed(1).replace('.', ',') + '%';
+      const verdict = r.z > 2 ? 'As zonas reagiram mais que o acaso nesta amostra. Repita com outro período antes de confiar.' : r.z < -2 ? 'As zonas reagiram MENOS que níveis aleatórios nesta amostra.' : 'Sem diferença distinguível do acaso nesta amostra. Trate as zonas como referência de localização, não como sinal de entrada.';
+      $('btout').innerHTML = `<div class="stats" style="margin-top:10px"><div><span class="mut">Reação nas zonas</span><b>${pc(r.p)}</b><span class="mut">${r.real.n} toques</span></div><div><span class="mut">Reação em níveis aleatórios</span><b>${pc(r.q)}</b><span class="mut">${r.ctl.n} toques</span></div><div><span class="mut">Diferença (desvios, aprox.)</span><b>${r.z.toFixed(1).replace('.', ',')}</b><span class="mut">${r.days} dias</span></div></div><div class="warn">${verdict}${isDemo ? ' (dados fictícios)' : ''}</div>`;
+    } catch (e) { $('btout').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  }, 30);
+});
+
+$('copy').addEventListener('click', async () => {
+  const t = $('code'); t.select();
+  try { await navigator.clipboard.writeText(t.value); $('copied').textContent = 'Copiado.'; }
+  catch (e) { $('copied').textContent = 'Texto selecionado: use Ctrl+C.'; }
+});
+$('asset').addEventListener('change', () => { $('tick').value = ASSETS[$('asset').value]; reset(); manual(); save(); });
+function reset() { if (datasets.length) { datasets = []; series = result = null; $('out').hidden = true; $('files').value = ''; $('msg').innerHTML = ''; say('mut', 'Ativo alterado: carregue os arquivos deste ativo.'); } }
+['date', 'k', 'tolAtr', 'tol', 'pivots', 'tick', ...F.TFS.map(t => 'tf' + t)].forEach(id => $(id).addEventListener('change', () => { run(); manual(); save(); }));
+['ma', 'mb', 'mc'].forEach(id => $(id).addEventListener('input', () => { manual(); save(); }));
+$('range').addEventListener('change', () => { zonesTable(); chart(); exportCode(); save(); });
+$('chartTf').addEventListener('change', chart);
+['fmt', 'nz'].forEach(id => $(id).addEventListener('change', () => { exportCode(); save(); }));
+['bdays', 'react', 'tz'].forEach(id => $(id).addEventListener('change', save));
+window.addEventListener('resize', () => result && chart());
+
+window.claude?.hot?.snapshot(snapshot);
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>

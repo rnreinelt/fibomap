@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FiboMap — Mapa pré-pregão</title>
+<meta name="claude:search" content="Mapeador de Fibonacci em vários tempos gráficos para preparar o pregão. Carregue um CSV de candles e veja retrações, extensões, projeções e zonas de confluência, com gráfico, teste contra níveis aleatórios e scripts para Profit, TradingView e MetaTrader. Também calcula níveis a partir de pontos digitados.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#141a2a;--mut:#616b82;--line:#dce1ec;--acc:#94660a;--sup:#0b7d55;--res:#c02f45;--hl:#fdf1d3}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0e17;--card:#111726;--ink:#e9ecf4;--mut:#8b95ad;--line:#222c42;--acc:#e6b450;--sup:#35d09a;--res:#ff6b7a;--hl:#2a2413}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 6px 20px #0000001f}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+label.chk{flex-direction:row;align-items:center;color:var(--ink);font-size:13px}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+button:hover{border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px}.logo{color:var(--acc)}
+input[type=number]{width:105px}
+button{cursor:pointer;background:var(--card)}button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
+td.l,th.l{text-align:left}
+.scroll{overflow-x:auto}
+.sup{color:var(--sup)}.res{color:var(--res)}
+tr.strong{background:var(--hl)}
+tr.price td{border-bottom:2px solid var(--acc);border-top:2px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
+.mut{color:var(--mut);font-size:12px}
+.stats{display:flex;gap:22px;flex-wrap:wrap}.stats b{display:block;font:600 22px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--hl);margin:8px 0}
+.err{border-left:3px solid var(--res);padding:6px 10px;margin:8px 0}
+canvas{width:100%;height:420px;display:block}
+textarea{width:100%;height:180px;font:12px ui-monospace,monospace}
+summary{cursor:pointer;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><svg class="logo" viewBox="0 0 34 21" width="44" height="27" aria-hidden="true"><path d="M0 21A21 21 0 0 1 21 0A13 13 0 0 1 34 13A8 8 0 0 1 26 21A5 5 0 0 1 21 16A3 3 0 0 1 24 13A2 2 0 0 1 26 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><div><h1>FiboMap</h1><span class="mut">Mapa de Fibonacci pré-pregão</span></div></header>
+
+<section class="card">
+  <div class="row">
+    <label>Ativo<select id="asset"></select></label>
+    <label>Tick<input id="tick" type="number" step="any"></label>
+    <label>Mapa para o pregão de<input id="date" type="date"></label>
+    <label>Arquivos CSV (pode escolher vários)<input id="files" type="file" multiple accept=".csv,.txt"></label>
+    <button id="demo">Ver com dados fictícios</button>
+  </div>
+  <p class="mut">Profit: exporte o gráfico em CSV (WINFUT). Ideal: um arquivo intraday (5m ou 15m) e um diário longo. MT5 e TradingView também servem. Nada sai do seu computador.</p>
+  <details>
+    <summary>Ajustes</summary>
+    <div class="row" id="tfs" style="margin:10px 0"></div>
+    <div class="row">
+      <label>Sensibilidade do swing (× ATR)<input id="k" type="number" step="0.5" min="1" max="10" value="3"></label>
+      <label>Largura da zona (% ATR diário)<input id="tolAtr" type="number" step="1" min="1" max="60" value="10"></label>
+      <label>Ou largura fixa (pontos)<input id="tol" type="number" step="any" placeholder="automática"></label>
+      <label>Fuso p/ datas unix<input id="tz" type="number" step="1" value="-3"></label>
+      <label class="chk"><input id="pivots" type="checkbox" checked> Pivots Fibonacci do dia anterior</label>
+    </div>
+  </details>
+  <div id="msg"></div>
+</section>
+
+<div id="out" hidden>
+  <section class="card"><div class="stats" id="stats"></div></section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between"><h2>Zonas de confluência</h2>
+      <label>Mostrar até<select id="range"><option value="1.5">±1,5 ATR diário</option><option value="3" selected>±3 ATR diário</option><option value="8">±8 ATR diário</option><option value="1e9">tudo</option></select></label></div>
+    <div class="scroll"><table id="zones"></table></div>
+    <p class="mut">Força soma os tempos gráficos e razões que se encontram na zona (só conta pernas diferentes). Linhas destacadas são as mais fortes. * = perna ainda em formação: o nível muda se o preço fizer novo extremo.</p>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><label>Tempo gráfico<select id="chartTf"></select></label></div>
+    <canvas id="cv"></canvas>
+    <div class="scroll"><table id="anchors"></table></div>
+    <p class="mut">Confira as âncoras no seu gráfico antes de confiar no nível. Se o swing escolhido não for o que você marcaria, mude a sensibilidade ou use o cálculo manual.</p>
+    <details><summary>Todos os níveis deste tempo gráfico</summary><div class="scroll"><table id="levels"></table></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Levar para a plataforma</h2>
+    <div class="row">
+      <label>Formato<select id="fmt"><option value="ntsl">Profit (NTSL)</option><option value="pine">TradingView (Pine)</option><option value="mql">MetaTrader 5 (script)</option><option value="txt">Lista (CSV)</option></select></label>
+      <label>Nº de zonas<input id="nz" type="number" value="14" min="1" max="60"></label>
+      <button class="pri" id="copy">Copiar</button><span class="mut" id="copied"></span>
+    </div>
+    <textarea id="code" readonly style="margin-top:8px"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Isso funciona neste ativo? Teste de reação</h2>
+    <p class="mut">Para cada dia passado, monta o mapa só com dados anteriores e mede se o preço reagiu ao tocar a zona (andou a favor antes de atravessar a mesma distância). Compara com níveis sorteados perto dali. Exige arquivo intraday.</p>
+    <div class="row">
+      <label>Dias testados<input id="bdays" type="number" value="120" min="20" max="500"></label>
+      <label>Reação (% ATR diário)<input id="react" type="number" value="15" min="3" max="60"></label>
+      <button class="pri" id="bt">Rodar teste</button>
+    </div>
+    <div id="btout"></div>
+  </section>
+</div>
+
+<section class="card">
+  <details>
+    <summary>Cálculo manual (sem arquivo)</summary>
+    <p class="mut">A = início do movimento, B = fim do movimento, C = fim da correção (opcional, para projeções). Use o mesmo tick do ativo escolhido.</p>
+    <div class="row">
+      <label>A<input id="ma" type="number" step="any"></label>
+      <label>B<input id="mb" type="number" step="any"></label>
+      <label>C<input id="mc" type="number" step="any"></label>
+    </div>
+    <div class="scroll"><table id="manual"></table></div>
+  </details>
+</section>
+
+<p class="mut">Os níveis são cálculos sobre preços passados, não previsão nem recomendação. Em futuros, use sempre a mesma série (ajustada ou não ajustada): os níveis mudam de uma para outra.</p>
+</main>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FiboMap ao vivo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* layout: barra, cartões-resumo, gráfico, escada de zonas, ordens */
+:root{color-scheme:dark;--bg:#0a0e17;--card:#111726;--raise:#18203300;--field:#0d1320;--ink:#e9ecf4;--mut:#8b95ad;--line:#222c42;--acc:#e6b450;--sup:#35d09a;--res:#ff6b7a;
+ --sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 380px at 15% -10%,#1b2745 0%,transparent 70%),var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+main{max-width:1200px;margin:auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{color:var(--acc)}h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.01em}header small{color:var(--mut);display:block;font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 8px 24px #0005}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+input,select,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:8px 12px;text-transform:none;letter-spacing:0}
+input{width:150px;font-family:var(--mono)}
+button{cursor:pointer;font-weight:500;transition:border-color .15s,background .15s,transform .1s}
+button:hover:enabled{border-color:var(--acc)}button:active:enabled{transform:translateY(1px)}button:disabled{opacity:.35;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:linear-gradient(180deg,#f2c566,#d49c33);border-color:#d49c33;color:#171004;font-weight:600}
+#banner{margin-left:auto;padding:6px 14px;border-radius:99px;font-size:12px;font-weight:600;letter-spacing:.06em;border:1px solid #ffffff22}
+#banner:empty{display:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.tile span{color:var(--mut);font-size:12px}.tile b{display:block;font:600 30px/1.2 var(--mono);margin:4px 0}
+.tile.res b{color:var(--res)}.tile.sup b{color:var(--sup)}.tile.now{border-color:#e6b45066}.tile.now b{color:var(--acc);font-size:38px}
+canvas{display:block;width:100%;height:440px;cursor:crosshair}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}h2{font-size:14px;margin:0;font-weight:600}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;font-weight:500}
+.l{text-align:left}td b{font:600 15px var(--mono)}
+#zones tr:not(.price):hover td{background:#ffffff08}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.res .tag{background:#ff6b7a1f;color:var(--res)}.sup .tag{background:#35d09a1f;color:var(--sup)}
+.bar{display:inline-block;width:70px;height:6px;border-radius:9px;background:#ffffff12;vertical-align:middle;margin-right:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6a2a,var(--acc))}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:1px 3px 1px 0;font-size:12px;color:#c3cbe0}
+td.org{white-space:normal;min-width:260px}
+tr.near td{background:#e6b4501c}
+tr.price td{text-align:center;color:var(--acc);font:600 15px var(--mono);background:linear-gradient(90deg,transparent,#e6b45026,transparent);border-bottom:1px solid var(--acc);border-top:1px solid var(--acc)}
+.warn{border:1px solid #ff6b7a55;background:#ff6b7a12;border-radius:10px;padding:10px 14px;margin-bottom:6px}
+#err:empty{display:none}
+dialog{background:var(--card);color:var(--ink);border:1px solid #e6b45077;border-radius:16px;padding:22px;width:min(500px,94vw);box-shadow:0 30px 80px #000b}
+dialog::backdrop{background:#04060bcc;backdrop-filter:blur(3px)}
+dialog input,dialog select{width:135px}
+#risk{font:500 13px var(--mono);color:var(--acc)}.res-t{color:var(--res)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><svg class="logo" viewBox="0 0 34 21" width="44" height="27" aria-hidden="true"><path d="M0 21A21 21 0 0 1 21 0A13 13 0 0 1 34 13A8 8 0 0 1 26 21A5 5 0 0 1 21 16A3 3 0 0 1 24 13A2 2 0 0 1 26 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><div><h1>FiboMap</h1><small id="name">Mapa de Fibonacci ao vivo para o MetaTrader 5</small></div><div id="banner"></div></header>
+<div class="card row">
+  <label>Símbolo da análise<input id="sym" list="syms" value="WIN$N"></label>
+  <label>Contrato das ordens<input id="tsym" list="syms" placeholder="ex.: WING27"></label>
+  <datalist id="syms"></datalist>
+  <label>Mapa<select id="mode"><option value="day">fixo desde a abertura</option><option value="live">refeito a cada candle</option></select></label>
+  <label>Alerta a (pontos)<input id="near" type="number" value="50"></label>
+  <button class="pri" id="go">Conectar</button>
+  <button id="sound">Ligar som</button>
+</div>
+<div id="err"></div>
+<div id="out" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="tiles">
+    <div class="card tile res"><span>Próxima resistência</span><b id="nr"></b><span id="nrd"></span></div>
+    <div class="card tile now"><span>Último preço</span><b id="last"></b><span id="acct"></span></div>
+    <div class="card tile sup"><span>Próximo suporte</span><b id="ns"></b><span id="nsd"></span></div>
+  </div>
+  <div class="card">
+    <div class="head"><h2>Gráfico</h2><select id="ctf" aria-label="Tempo do gráfico"><option value="M5">5 minutos</option><option value="M15" selected>15 minutos</option><option value="H1">60 minutos</option><option value="D1">Diário</option></select></div>
+    <canvas id="cv"></canvas>
+  </div>
+  <div class="card"><div class="head"><h2>Zonas de confluência</h2></div><div class="scroll"><table id="zones"></table></div></div>
+  <div class="card"><div class="head"><h2>Ordens e posições</h2></div><div class="scroll"><table id="book"></table></div></div>
+</div>
+</main>
+<dialog id="dlg">
+  <h3 id="dtitle" style="margin-top:0"></h3>
+  <div class="row">
+    <label>Lado<select id="side"><option value="buy">Compra</option><option value="sell">Venda</option></select></label>
+    <label>Entrada<input id="price" type="number"></label>
+    <label>Stop<input id="sl" type="number"></label>
+    <label>Alvo<input id="tp" type="number"></label>
+    <label>Contratos / lotes<input id="vol" type="number"></label>
+  </div>
+  <p id="risk"></p><p id="derr" class="res-t"></p>
+  <div class="row"><button class="pri" id="send">Enviar ordem</button><button id="close">Cancelar</button></div>
+</dialog>
+<script src="/engine.js"></script>
+<script>
+(() => {
+'use strict';
+const F = window.Fibo, $ = id => document.getElementById(id), TOKEN = '__TOKEN__';
+let sym = '', tsym = '', datasets = [], map = null, st = null, ana = null, mapKey = '', timer = 0, run = 0, audio = null, orderId = '';
+const alerted = new Set();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const api = async (path, body) => {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Token': TOKEN }, body: body && JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+};
+const fmt = p => { const d = (String(ana.tick).split('.')[1] || '').length; return p.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+const bars = async (tf, n) => (await api(`/api/bars?symbol=${encodeURIComponent(sym)}&tf=${tf}&n=${n}`)).map(([t, o, h, l, c]) => ({ t, o, h, l, c }));
+const status = s => api('/api/status?symbol=' + encodeURIComponent(s));
+
+async function loadBars() {
+  const [m5, m15, h1, d1] = await Promise.all([bars('M5', 20000), bars('M15', 20000), bars('H1', 20000), bars('D1', 3000)]);
+  datasets = [{ bars: d1, base: 1440 }, { bars: h1, base: 60 }, { bars: m15, base: 15 }, { bars: m5, base: 5 }];
+}
+function buildMap() {
+  const live = $('mode').value === 'live', cut = live ? F.bucket(ana.time, '5') : sessionDay();
+  // somente candles já fechados
+  const series = F.prepare(datasets.map(d => ({ base: d.base, bars: d.bars.filter(b => d.base === 1440 ? b.t < F.bucket(cut, 'D') : b.t + d.base * 60000 <= cut) })));
+  map = F.analyze(series, { tfs: ['5', '15', '60', 'D', 'W', 'M'], k: 3, tolAtr: 0.1, tick: ana.tick, pivots: true }, cut);
+}
+/* dia do pregão a mapear: antes da abertura o último tick ainda é de ontem, então vale a data do computador */
+function sessionDay() {
+  const n = new Date();
+  return Math.max(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()), F.bucket(ana.time, 'D'));
+}
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = 880; g.gain.value = 0.2; o.connect(g); g.connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + 0.25);
+}
+/* candles do gráfico, atualizados à parte do mapa */
+let candles = [], candleKey = '', candleAt = 0, mouse = null;
+async function loadCandles() {
+  const key = sym + $('ctf').value;
+  if (key === candleKey && Date.now() - candleAt < 5000) return;
+  const data = await bars($('ctf').value, 160);
+  candles = data; candleKey = key; candleAt = Date.now();
+}
+function chart() {
+  const cv = $('cv'), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!W || !candles.length) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.font = '11px "IBM Plex Mono", monospace';
+  const bs = candles.slice(-Math.max(30, Math.floor((W - 90) / 7))).map(b => ({ ...b })), lb = bs[bs.length - 1];
+  lb.c = ana.last; lb.h = Math.max(lb.h, ana.last); lb.l = Math.min(lb.l, ana.last);
+  let lo = Math.min(...bs.map(b => b.l)), hi = Math.max(...bs.map(b => b.h));
+  const pad = Math.max((hi - lo) * 0.12, map.tol); lo -= pad; hi += pad;
+  const right = W - 76, bottom = H - 20, step = (right - 10) / bs.length;
+  const y = p => 8 + (hi - p) / (hi - lo) * (bottom - 8), x = i => 6 + (i + 0.5) * step;
+  g.strokeStyle = '#ffffff0d'; g.fillStyle = '#8b95ad';
+  for (let k = 1; k < 6; k++) { const Y = Math.round(8 + k * (bottom - 8) / 6) + 0.5; g.beginPath(); g.moveTo(0, Y); g.lineTo(right, Y); g.stroke(); }
+  const tf = $('ctf').value;
+  bs.forEach((b, i) => { if (i % Math.ceil(90 / step) === 0 && i < bs.length - 3) g.fillText(new Date(b.t).toLocaleString('pt-BR', Object.assign({ timeZone: 'UTC' }, tf === 'D1' ? { day: '2-digit', month: '2-digit' } : { hour: '2-digit', minute: '2-digit' })), x(i), H - 6); });
+  const inView = map.zones.filter(z => z.price > lo && z.price < hi), max = Math.max(1, ...inView.map(z => z.score));
+  const taken = [y(ana.last)];
+  for (const z of [...inView].sort((a, b) => b.score - a.score)) {
+    const c = z.price >= ana.last ? '255,107,122' : '53,208,154', k = z.score / max, Y = y(z.price);
+    g.fillStyle = `rgba(${c},${0.05 + 0.18 * k})`; g.fillRect(0, y(z.hi) - 1, right, y(z.lo) - y(z.hi) + 2);
+    g.fillStyle = `rgba(${c},${0.3 + 0.7 * k})`; g.fillRect(0, Y, right, k > 0.6 ? 1.5 : 0.7);
+    if (taken.every(t => Math.abs(t - Y) > 13)) { g.fillText(fmt(z.price), right + 8, Y + 4); taken.push(Y); }
+  }
+  const w = Math.max(1.5, step * 0.62);
+  bs.forEach((b, i) => {
+    g.fillStyle = b.c >= b.o ? '#35d09a' : '#ff6b7a';
+    g.fillRect(x(i) - 0.5, y(b.h), 1, y(b.l) - y(b.h));
+    g.fillRect(x(i) - w / 2, y(Math.max(b.o, b.c)), w, Math.max(1, Math.abs(y(b.o) - y(b.c))));
+  });
+  const tag = (p, fill, ink) => {
+    const Y = y(p); g.fillStyle = fill; g.fillRect(right + 3, Y - 9, 72, 18); g.fillStyle = ink; g.fillText(fmt(p), right + 8, Y + 4);
+    g.strokeStyle = fill; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(0, Y); g.lineTo(right, Y); g.stroke(); g.setLineDash([]);
+  };
+  tag(ana.last, '#e6b450', '#171004');
+  if (mouse != null && mouse > 8 && mouse < bottom) tag(F.roundTick(hi - (mouse - 8) / (bottom - 8) * (hi - lo), ana.tick), '#8b95ad', '#0a0e17');
+}
+function render() {
+  $('out').hidden = false;
+  $('name').textContent = `${sym} · mapa com dados até ${new Date(map.prevDay.t).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`; $('last').textContent = fmt(ana.last);
+  const a = st.account;
+  $('acct').textContent = `Conta ${a.login} · ${a.server} · saldo ${a.balance.toLocaleString('pt-BR')} ${a.currency}`;
+  $('banner').textContent = a.demo ? 'CONTA DEMO' : st.canTrade ? '⚠ CONTA REAL LIBERADA' : 'CONTA REAL (ordens bloqueadas)';
+  $('banner').style.background = a.demo ? '#14422c' : '#6b1d18';
+  const problems = [];
+  if (!st.connected) problems.push('MT5 sem conexão com a corretora: preços parados.');
+  if (!st.algo) problems.push("Botão 'Algo Trading' desligado no MT5.");
+  const gap = Math.abs(st.last - ana.last) / ana.last;
+  if (tsym !== sym && gap > 0.001) problems.push(`${tsym} está ${(gap * 100).toFixed(2)}% distante de ${sym}. Série ajustada ou contrato errado: os níveis não valem para este contrato e o envio fica bloqueado.`);
+  $('err').innerHTML = problems.map(p => `<div class="warn">${esc(p)}</div>`).join('');
+  const tradable = st.canTrade && st.algo && st.connected && (tsym === sym || gap <= 0.001);
+  const near = +$('near').value || 0, zs = map.zones.filter(z => Math.abs(z.price - ana.last) <= 3 * map.atrD);
+  const row = `<tr class="price"><td colspan="6">${fmt(ana.last)}</td></tr>`, top = Math.max(1, ...zs.map(z => z.score));
+  let html = '<tr><th class="l">Tipo</th><th>Zona</th><th>Distância</th><th class="l">Força</th><th class="l">Origem</th><th></th></tr>', put = false;
+  zs.forEach(z => {
+    if (!put && z.price < ana.last) { html += row; put = true; }
+    const res = z.price >= ana.last, hit = Math.abs(z.price - ana.last) <= near;
+    if (hit && !alerted.has(z.price)) { alerted.add(z.price); beep(); }
+    const chips = [...new Set(z.members.map(F.label))].slice(0, 4).map(x => `<span class="chip">${esc(x)}</span>`).join('');
+    html += `<tr class="${hit ? 'near' : ''}"><td class="l ${res ? 'res' : 'sup'}"><span class="tag">${res ? 'Resistência' : 'Suporte'}</span></td><td><b>${fmt(z.price)}</b></td><td>${fmt(F.roundTick(z.price - ana.last, ana.tick))}</td><td class="l"><span class="bar"><i style="width:${z.score / top * 100}%"></i></span>${z.score.toFixed(1).replace('.', ',')}</td><td class="l org">${chips}</td><td><button data-z="${z.price}" ${tradable ? '' : 'disabled'}>Ordem</button></td></tr>`;
+  });
+  $('zones').innerHTML = html + (put ? '' : row);
+  const tile = (id, z) => {
+    $(id).textContent = z ? fmt(z.price) : '—';
+    $(id + 'd').textContent = z ? `a ${fmt(F.roundTick(Math.abs(z.price - ana.last), ana.tick))} pontos · força ${z.score.toFixed(1).replace('.', ',')}` : 'nenhuma zona no alcance';
+  };
+  tile('nr', zs.filter(z => z.price >= ana.last).pop()); tile('ns', zs.find(z => z.price < ana.last));
+  chart();
+  const TYPES = ['Compra', 'Venda', 'Compra limite', 'Venda limite', 'Compra stop', 'Venda stop'];
+  const line = (x, kind, name, extra) => `<tr><td class="l">${name} ${esc(x.symbol)} ×${x.volume}</td><td>${fmt(x.price)}</td><td>stop ${x.sl ? fmt(x.sl) : '—'}</td><td>alvo ${x.tp ? fmt(x.tp) : '—'}</td><td>${extra}</td><td>${x.mine ? `<button data-${kind}="${x.ticket}">${kind === 'close' ? 'Zerar' : 'Cancelar'}</button>` : 'fora do app'}</td></tr>`;
+  $('book').innerHTML = st.positions.map(p => line(p, 'close', p.type === 0 ? 'Comprado' : 'Vendido', p.profit.toFixed(2))).join('')
+    + st.orders.map(o => line(o, 'cancel', TYPES[o.type] || 'Ordem', 'pendente')).join('') || '<tr><td class="l">Nada aberto.</td></tr>';
+}
+async function loop(id) {
+  try {
+    const a = await status(sym), s = tsym === sym ? a : await status(tsym);
+    if (id !== run) return;
+    ana = a; st = s;
+    const key = $('mode').value + ($('mode').value === 'day' ? sessionDay() : F.bucket(ana.time, '5'));
+    if (key !== mapKey) { await loadBars(); if (id !== run) return; buildMap(); mapKey = key; alerted.clear(); }
+    await loadCandles(); if (id !== run) return;
+    render();
+  } catch (e) {
+    if (id !== run) return;
+    $('err').innerHTML = `<div class="warn">${esc(e.message)} — dados na tela podem estar velhos.</div>`;
+    document.querySelectorAll('#zones button').forEach(b => b.disabled = true);
+  }
+  timer = setTimeout(() => loop(id), 1000);
+}
+function connect() {
+  clearTimeout(timer); run++; mapKey = ''; sym = $('sym').value.trim(); tsym = $('tsym').value.trim() || sym;
+  $('out').hidden = true; $('err').innerHTML = '';
+  try { localStorage.setItem('fibolive', JSON.stringify([sym, $('tsym').value, $('mode').value, $('near').value])); } catch (e) {}
+  loop(run);
+}
+function risk() {
+  const p = +$('price').value, s = +$('sl').value, t = +$('tp').value, v = +$('vol').value;
+  const money = d => (Math.abs(d) / st.tick * st.tickValue * v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' ' + st.account.currency;
+  $('risk').textContent = p && s && t && v ? `Risco ${money(p - s)} · Alvo ${money(t - p)} · sem custos nem slippage` : '';
+}
+function ticket(price) {
+  const buy = price < ana.last, r = F.roundTick(0.15 * map.atrD, ana.tick), dir = buy ? 1 : -1;
+  $('side').value = buy ? 'buy' : 'sell'; $('price').value = price;
+  $('sl').value = F.roundTick(price - dir * r, ana.tick); $('tp').value = F.roundTick(price + dir * 2 * r, ana.tick);
+  $('vol').value = st.volMin; $('vol').max = st.maxLots;
+  orderId = Date.now() + '-' + Math.random();
+  $('dtitle').textContent = `Ordem pendente em ${tsym} · ${st.account.demo ? 'DEMO' : 'CONTA REAL'}`;
+  $('derr').textContent = ''; $('send').disabled = false; risk(); $('dlg').showModal();
+}
+$('go').onclick = connect;
+$('cv').onmousemove = e => { mouse = e.offsetY; if (map && ana) chart(); };
+$('cv').onmouseleave = () => { mouse = null; if (map && ana) chart(); };
+$('ctf').onchange = () => { candles = []; candleKey = ''; };
+window.addEventListener('resize', () => map && ana && chart());
+$('sound').onclick = () => { audio = new AudioContext(); beep(); $('sound').textContent = 'Som ligado'; };
+$('close').onclick = () => $('dlg').close();
+['price', 'sl', 'tp', 'vol'].forEach(i => $(i).oninput = risk);
+$('send').onclick = async () => {
+  $('send').disabled = true;
+  try {
+    await api('/api/order', { id: orderId, symbol: tsym, side: $('side').value, price: $('price').value, sl: $('sl').value, tp: $('tp').value, volume: $('vol').value });
+    $('dlg').close();
+  } catch (e) { $('derr').textContent = e.message + ' (confira no MT5 antes de tentar de novo)'; }
+};
+document.addEventListener('click', async e => {
+  const d = e.target.dataset;
+  if (d.z) return ticket(+d.z);
+  const action = d.cancel ? 'cancel' : d.close ? 'close' : null;
+  if (!action) return;
+  try { await api('/api/' + action, { ticket: d.cancel || d.close }); } catch (x) { alert(x.message); }
+});
+let qt = 0;
+['sym', 'tsym'].forEach(i => $(i).oninput = () => { clearTimeout(qt); qt = setTimeout(async () => {
+  try { $('syms').innerHTML = (await api('/api/symbols?q=' + encodeURIComponent($(i).value))).map(s => `<option value="${esc(s)}">`).join(''); } catch (e) {}
+}, 300); });
+try { const s = JSON.parse(localStorage.getItem('fibolive')); if (s) [$('sym').value, $('tsym').value, $('mode').value, $('near').value] = s; } catch (e) {}
+})();
+</script>
+</body>
+</html>
