@@ -6,47 +6,72 @@
 <title>FiboMap — Mapa pré-pregão</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzFiMjc0NSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBhMGUxNyIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0iYXUiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmRjOGEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkNDljMzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9InVybCgjYmcpIi8+CjxnIHN0cm9rZS13aWR0aD0iMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTcyIDEwNEg0NDAiIHN0cm9rZT0iI2ZmNWQ2YyIvPjxwYXRoIGQ9Ik03MiA0MDhINDQwIiBzdHJva2U9IiMyZmQ1OGIiLz48L2c+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDE0MCkgc2NhbGUoMTEpIj48cGF0aCBkPSJNMCAyMUEyMSAyMSAwIDAgMSAyMSAwQTEzIDEzIDAgMCAxIDM0IDEzQTggOCAwIDAgMSAyNiAyMUE1IDUgMCAwIDEgMjEgMTZBMyAzIDAgMCAxIDI0IDEzQTIgMiAwIDAgMSAyNiAxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2F1KSIgc3Ryb2tlLXdpZHRoPSIzLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz4KPC9zdmc+Cg==">
 <meta name="claude:search" content="Mapeador de Fibonacci em vários tempos gráficos para preparar o pregão. Carregue um CSV de candles e veja retrações, extensões, projeções e zonas de confluência, com gráfico, teste contra níveis aleatórios e scripts para Profit, TradingView e MetaTrader. Também calcula níveis a partir de pontos digitados.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<style>
-:root{--bg:#f3f5fa;--card:#fff;--ink:#141a2a;--mut:#616b82;--line:#dce1ec;--acc:#94660a;--sup:#0b7d55;--res:#c02f45;--hl:#fdf1d3}
-@media (prefers-color-scheme:dark){:root{--bg:#0a0e17;--card:#111726;--ink:#e9ecf4;--mut:#8b95ad;--line:#222c42;--acc:#e6b450;--sup:#35d09a;--res:#ff6b7a;--hl:#2a2413}}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>/* FiboMap: lousa azul-petróleo, ouro do ícone, Barlow. Fonte única das duas telas. */
+:root{color-scheme:light;--bg:#eef2f3;--panel:#fff;--field:#fff;--ink:#122630;--mut:#546d78;--line:#cfdadd;--gold:#8a6108;--gold-fill:#e5b454;--sup:#08764f;--res:#c4303c;--hl:#f7ecd0;
+ --text:"Barlow",system-ui,sans-serif;--num:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101f29;--panel:#172b37;--field:#0e1c25;--ink:#e8f0f1;--mut:#8ba5ae;--line:#2a4350;--gold:#e5b454;--sup:#38d39b;--res:#ff6b6b;--hl:#33331f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101f29;--panel:#172b37;--field:#0e1c25;--ink:#e8f0f1;--mut:#8ba5ae;--line:#2a4350;--gold:#e5b454;--sup:#38d39b;--res:#ff6b6b;--hl:#33331f}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:4px 0}h2{font-size:15px;margin:0 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 6px 20px #0000001f}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--text)}
+main{max-width:1240px;margin:0 auto;padding:20px 20px 56px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.logo{color:var(--gold)}
+h1{font:700 26px/1.1 var(--num);margin:0;letter-spacing:.01em}
+h2{font:600 19px/1.2 var(--num);margin:0}
+header small,header span{display:block;color:var(--mut);font-size:13px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
-label.chk{flex-direction:row;align-items:center;color:var(--ink);font-size:13px}
-input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
-button:hover{border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-header{display:flex;align-items:center;gap:12px}.logo{color:var(--acc)}
-input[type=number]{width:105px}
-button{cursor:pointer;background:var(--card)}button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
-th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
-td.l,th.l{text-align:left}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink)}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:3px;padding:7px 11px;min-height:38px}
+input[type=number],input:not([type]),#fa,#fb{font-family:var(--num);font-size:17px;width:140px}
+input[type=checkbox]{min-height:0;accent-color:var(--gold-fill)}
+button{cursor:pointer;font-weight:500;background:transparent}
+button:hover:enabled{border-color:var(--gold)}button:disabled{opacity:.35;cursor:not-allowed}
+button.pri{background:var(--gold-fill);border-color:var(--gold-fill);color:#1d1503;font-weight:600}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bar-in{background:var(--panel);border-left:4px solid var(--gold-fill);padding:14px 16px}
+.sec{border-top:1px solid var(--line);margin-top:26px;padding-top:16px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;white-space:nowrap}
+th{font-size:13px;font-weight:500;color:var(--mut)}
+td{font-family:var(--num);font-size:16px}
+td b{font-weight:700;font-size:20px}
+td.l,th.l,.l{text-align:left}
+td.sup,td.res{box-shadow:inset 3px 0 0 currentColor;font-weight:600}
 .sup{color:var(--sup)}.res{color:var(--res)}
-tr.strong{background:var(--hl)}
-tr.price td{border-bottom:2px solid var(--acc);border-top:2px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
-.mut{color:var(--mut);font-size:12px}
-.stats{display:flex;gap:22px;flex-wrap:wrap}.stats b{display:block;font:600 22px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
-.warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--hl);margin:8px 0}
-.err{border-left:3px solid var(--res);padding:6px 10px;margin:8px 0}
-canvas{width:100%;height:520px;display:block;border-radius:10px}
-.legend{margin:10px 0 0;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:3px;margin:0 5px 3px 10px}
-textarea{width:100%;height:180px;font:12px ui-monospace,monospace}
+.mut{color:var(--mut);font-size:13px}
+canvas{display:block;width:100%;border-radius:3px}
+.legend{margin:10px 0 0;font-size:13px;color:var(--mut)}.legend i{display:inline-block;width:12px;height:3px;margin:0 5px 3px 10px}
+.legend i:first-child{margin-left:0}
 summary{cursor:pointer;font-weight:600}
+p{max-width:75ch}
+#mine .row+p:empty{display:none}
+#flist{display:flex;gap:8px;flex-wrap:wrap}
 [hidden]{display:none!important}
+</style>
+<style>
+main{max-width:1120px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-top:3px solid var(--gold-fill);border-bottom:1px solid var(--line)}
+.stats div{padding:10px 12px 10px 0}.stats b{display:block;font:700 26px/1.2 var(--num);font-variant-numeric:tabular-nums}
+#out{margin-top:26px}
+canvas{height:540px}
+#bt+*,#btout .stats{margin-top:14px}
+tr.strong td{background:var(--hl)}
+tr.price td{text-align:center;font:700 19px var(--num);color:#1d1503;background:var(--gold-fill);padding:3px;border:0}
+#zones td:last-child{white-space:normal;font:13px/1.5 var(--text);color:var(--mut)}
+.warn{border-left:4px solid var(--gold-fill);padding:8px 12px;background:var(--hl);margin:10px 0}
+.err{border-left:4px solid var(--res);padding:8px 12px;margin:10px 0}
+textarea{width:100%;height:180px;font:13px ui-monospace,monospace}
 </style>
 </head>
 <body>
 <main>
 <header><svg class="logo" viewBox="0 0 34 21" width="44" height="27" aria-hidden="true"><path d="M0 21A21 21 0 0 1 21 0A13 13 0 0 1 34 13A8 8 0 0 1 26 21A5 5 0 0 1 21 16A3 3 0 0 1 24 13A2 2 0 0 1 26 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><div><h1>FiboMap</h1><span class="mut">Mapa de Fibonacci pré-pregão</span></div></header>
 
-<section class="card">
+<section class="bar-in">
   <div class="row">
     <label>Ativo<select id="asset"></select></label>
     <label>Tick<input id="tick" type="number" step="any"></label>
@@ -69,19 +94,12 @@ summary{cursor:pointer;font-weight:600}
   <div id="msg"></div>
 </section>
 
-<section class="card"><h2>Minhas Fibos</h2><div id="mine"></div></section>
+<section class="sec"><h2>Minhas Fibos</h2><div id="mine"></div></section>
 
 <div id="out" hidden>
-  <section class="card"><div class="stats" id="stats"></div></section>
+  <div class="stats" id="stats"></div>
 
-  <section class="card">
-    <div class="row" style="justify-content:space-between"><h2>Zonas de confluência</h2>
-      <label>Mostrar até<select id="range"><option value="1.5">±1,5 ATR diário</option><option value="3" selected>±3 ATR diário</option><option value="8">±8 ATR diário</option><option value="1e9">tudo</option></select></label></div>
-    <div class="scroll"><table id="zones"></table></div>
-    <p class="mut">Força soma os tempos gráficos e razões que se encontram na zona (só conta pernas diferentes). Linhas destacadas são as mais fortes. * = perna ainda em formação: o nível muda se o preço fizer novo extremo.</p>
-  </section>
-
-  <section class="card">
+  <section class="sec">
     <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><div class="row"><label>Níveis<select id="nl" aria-label="Níveis por lado"><option value="3">3 níveis por lado</option><option value="4" selected>4 níveis por lado</option><option value="6">6 níveis por lado</option></select></label><label>Tempo gráfico<select id="chartTf"></select></label></div></div>
     <canvas id="cv"></canvas>
     <p class="legend"><i style="background:#ff5d6c"></i>resistência <i style="background:#2fd58b"></i>suporte <i style="background:#f4c542"></i>pivot do dia / preço <i style="background:#4aa8ff"></i>máx. e mín. anterior · F1 e F2 são as duas zonas mais fortes do gráfico</p>
@@ -90,7 +108,14 @@ summary{cursor:pointer;font-weight:600}
     <details><summary>Todos os níveis deste tempo gráfico</summary><div class="scroll"><table id="levels"></table></div></details>
   </section>
 
-  <section class="card">
+  <section class="sec">
+    <div class="row" style="justify-content:space-between"><h2>Zonas de confluência</h2>
+      <label>Mostrar até<select id="range"><option value="1.5">±1,5 ATR diário</option><option value="3" selected>±3 ATR diário</option><option value="8">±8 ATR diário</option><option value="1e9">tudo</option></select></label></div>
+    <div class="scroll"><table id="zones"></table></div>
+    <p class="mut">Força soma os tempos gráficos e razões que se encontram na zona (só conta pernas diferentes). Linhas destacadas são as mais fortes. * = perna ainda em formação: o nível muda se o preço fizer novo extremo.</p>
+  </section>
+
+  <section class="sec">
     <h2>Levar para a plataforma</h2>
     <div class="row">
       <label>Formato<select id="fmt"><option value="ntsl">Profit (NTSL)</option><option value="pine">TradingView (Pine)</option><option value="mql">MetaTrader 5 (script)</option><option value="txt">Lista (CSV)</option></select></label>
@@ -100,7 +125,7 @@ summary{cursor:pointer;font-weight:600}
     <textarea id="code" readonly style="margin-top:8px"></textarea>
   </section>
 
-  <section class="card">
+  <section class="sec">
     <h2>Isso funciona neste ativo? Teste de reação</h2>
     <p class="mut">Para cada dia passado, monta o mapa só com dados anteriores e mede se o preço reagiu ao tocar a zona (andou a favor antes de atravessar a mesma distância). Compara com níveis sorteados perto dali. Exige arquivo intraday.</p>
     <div class="row">
@@ -112,7 +137,7 @@ summary{cursor:pointer;font-weight:600}
   </section>
 </div>
 
-<section class="card">
+<section class="sec">
   <details>
     <summary>Cálculo manual (sem arquivo)</summary>
     <p class="mut">A = início do movimento, B = fim do movimento, C = fim da correção (opcional, para projeções). Use o mesmo tick do ativo escolhido.</p>
@@ -541,7 +566,7 @@ function badge(g, x, y, w, h, color, text, font) {
   const t = h / 2;
   g.beginPath(); g.moveTo(x, y); g.lineTo(x + t * .7, y - t); g.lineTo(x + w - t * .7, y - t);
   g.lineTo(x + w, y); g.lineTo(x + w - t * .7, y + t); g.lineTo(x + t * .7, y + t); g.closePath();
-  g.fillStyle = '#0a0e17'; g.fill(); g.fillStyle = color + '40'; g.fill();
+  g.fillStyle = '#0e1c25'; g.fill(); g.fillStyle = color + '40'; g.fill();
   g.strokeStyle = color; g.lineWidth = 1.2; g.stroke();
   g.fillStyle = '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, x + w / 2, y + .5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -563,7 +588,7 @@ function draw(cv, o) {
   cv.width = W * dpr; cv.height = H * dpr;
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const small = W < 560, L = small ? 84 : 124, R = small ? 62 : 80, bw = small ? 64 : 88, bh = small ? 19 : 24;
-  const num = `600 ${small ? 11 : 14}px "IBM Plex Mono", monospace`, tiny = '11px "IBM Plex Mono", monospace';
+  const num = `600 ${small ? 11 : 14}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`, tiny = '11px "Barlow Semi Condensed", "Arial Narrow", sans-serif';
   const right = W - R, bottom = H - 22, step = Math.max(small ? 7 : 11, (right - L) / o.bars.length);
   const count = Math.min(o.bars.length, Math.floor((right - L - 8) / step)), first = o.bars.length - count;
   const bars = o.bars.slice(first).map(b => ({ ...b })), lb = bars[bars.length - 1];
@@ -576,7 +601,7 @@ function draw(cv, o) {
   lo -= span * .07; hi += span * .07;
   const y = p => 12 + (hi - p) / (hi - lo) * (bottom - 20), x = i => L + 6 + (i + .5) * step;
 
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1322'); bg.addColorStop(1, '#080b13');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0f1f29'); bg.addColorStop(1, '#0b171f');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
 
   const levels = near.map(z => ({ price: z.price, zone: z, color: z.members.some(m => m.name === 'PP') ? C.piv : z.price >= o.last ? C.res : C.sup }));
@@ -870,6 +895,7 @@ $('nl').addEventListener('change', () => { if (result) chart(); save(); });
 ['fmt', 'nz'].forEach(id => $(id).addEventListener('change', () => { exportCode(); save(); }));
 ['bdays', 'react', 'tz'].forEach(id => $(id).addEventListener('change', save));
 window.addEventListener('resize', () => result && chart());
+document.fonts && document.fonts.ready.then(() => result && chart());
 
 window.claude?.hot?.snapshot(snapshot);
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});

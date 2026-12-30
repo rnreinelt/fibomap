@@ -6,47 +6,28 @@
 <title>FiboMap — Mapa pré-pregão</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzFiMjc0NSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBhMGUxNyIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0iYXUiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmRjOGEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkNDljMzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9InVybCgjYmcpIi8+CjxnIHN0cm9rZS13aWR0aD0iMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTcyIDEwNEg0NDAiIHN0cm9rZT0iI2ZmNWQ2YyIvPjxwYXRoIGQ9Ik03MiA0MDhINDQwIiBzdHJva2U9IiMyZmQ1OGIiLz48L2c+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDE0MCkgc2NhbGUoMTEpIj48cGF0aCBkPSJNMCAyMUEyMSAyMSAwIDAgMSAyMSAwQTEzIDEzIDAgMCAxIDM0IDEzQTggOCAwIDAgMSAyNiAyMUE1IDUgMCAwIDEgMjEgMTZBMyAzIDAgMCAxIDI0IDEzQTIgMiAwIDAgMSAyNiAxNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2F1KSIgc3Ryb2tlLXdpZHRoPSIzLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz4KPC9zdmc+Cg==">
 <meta name="claude:search" content="Mapeador de Fibonacci em vários tempos gráficos para preparar o pregão. Carregue um CSV de candles e veja retrações, extensões, projeções e zonas de confluência, com gráfico, teste contra níveis aleatórios e scripts para Profit, TradingView e MetaTrader. Também calcula níveis a partir de pontos digitados.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>/*THEME*/</style>
 <style>
-:root{--bg:#f3f5fa;--card:#fff;--ink:#141a2a;--mut:#616b82;--line:#dce1ec;--acc:#94660a;--sup:#0b7d55;--res:#c02f45;--hl:#fdf1d3}
-@media (prefers-color-scheme:dark){:root{--bg:#0a0e17;--card:#111726;--ink:#e9ecf4;--mut:#8b95ad;--line:#222c42;--acc:#e6b450;--sup:#35d09a;--res:#ff6b7a;--hl:#2a2413}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:4px 0}h2{font-size:15px;margin:0 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 6px 20px #0000001f}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
-label.chk{flex-direction:row;align-items:center;color:var(--ink);font-size:13px}
-input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
-button:hover{border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-header{display:flex;align-items:center;gap:12px}.logo{color:var(--acc)}
-input[type=number]{width:105px}
-button{cursor:pointer;background:var(--card)}button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
-th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
-td.l,th.l{text-align:left}
-.scroll{overflow-x:auto}
-.sup{color:var(--sup)}.res{color:var(--res)}
-tr.strong{background:var(--hl)}
-tr.price td{border-bottom:2px solid var(--acc);border-top:2px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
-.mut{color:var(--mut);font-size:12px}
-.stats{display:flex;gap:22px;flex-wrap:wrap}.stats b{display:block;font:600 22px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
-.warn{border-left:3px solid var(--acc);padding:6px 10px;background:var(--hl);margin:8px 0}
-.err{border-left:3px solid var(--res);padding:6px 10px;margin:8px 0}
-canvas{width:100%;height:520px;display:block;border-radius:10px}
-.legend{margin:10px 0 0;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:3px;margin:0 5px 3px 10px}
-textarea{width:100%;height:180px;font:12px ui-monospace,monospace}
-summary{cursor:pointer;font-weight:600}
-[hidden]{display:none!important}
+main{max-width:1120px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-top:3px solid var(--gold-fill);border-bottom:1px solid var(--line)}
+.stats div{padding:10px 12px 10px 0}.stats b{display:block;font:700 26px/1.2 var(--num);font-variant-numeric:tabular-nums}
+#out{margin-top:26px}
+canvas{height:540px}
+#bt+*,#btout .stats{margin-top:14px}
+tr.strong td{background:var(--hl)}
+tr.price td{text-align:center;font:700 19px var(--num);color:#1d1503;background:var(--gold-fill);padding:3px;border:0}
+#zones td:last-child{white-space:normal;font:13px/1.5 var(--text);color:var(--mut)}
+.warn{border-left:4px solid var(--gold-fill);padding:8px 12px;background:var(--hl);margin:10px 0}
+.err{border-left:4px solid var(--res);padding:8px 12px;margin:10px 0}
+textarea{width:100%;height:180px;font:13px ui-monospace,monospace}
 </style>
 </head>
 <body>
 <main>
 <header><svg class="logo" viewBox="0 0 34 21" width="44" height="27" aria-hidden="true"><path d="M0 21A21 21 0 0 1 21 0A13 13 0 0 1 34 13A8 8 0 0 1 26 21A5 5 0 0 1 21 16A3 3 0 0 1 24 13A2 2 0 0 1 26 15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><div><h1>FiboMap</h1><span class="mut">Mapa de Fibonacci pré-pregão</span></div></header>
 
-<section class="card">
+<section class="bar-in">
   <div class="row">
     <label>Ativo<select id="asset"></select></label>
     <label>Tick<input id="tick" type="number" step="any"></label>
@@ -69,19 +50,12 @@ summary{cursor:pointer;font-weight:600}
   <div id="msg"></div>
 </section>
 
-<section class="card"><h2>Minhas Fibos</h2><div id="mine"></div></section>
+<section class="sec"><h2>Minhas Fibos</h2><div id="mine"></div></section>
 
 <div id="out" hidden>
-  <section class="card"><div class="stats" id="stats"></div></section>
+  <div class="stats" id="stats"></div>
 
-  <section class="card">
-    <div class="row" style="justify-content:space-between"><h2>Zonas de confluência</h2>
-      <label>Mostrar até<select id="range"><option value="1.5">±1,5 ATR diário</option><option value="3" selected>±3 ATR diário</option><option value="8">±8 ATR diário</option><option value="1e9">tudo</option></select></label></div>
-    <div class="scroll"><table id="zones"></table></div>
-    <p class="mut">Força soma os tempos gráficos e razões que se encontram na zona (só conta pernas diferentes). Linhas destacadas são as mais fortes. * = perna ainda em formação: o nível muda se o preço fizer novo extremo.</p>
-  </section>
-
-  <section class="card">
+  <section class="sec">
     <div class="row" style="justify-content:space-between"><h2>Gráfico e âncoras</h2><div class="row"><label>Níveis<select id="nl" aria-label="Níveis por lado"><option value="3">3 níveis por lado</option><option value="4" selected>4 níveis por lado</option><option value="6">6 níveis por lado</option></select></label><label>Tempo gráfico<select id="chartTf"></select></label></div></div>
     <canvas id="cv"></canvas>
     <p class="legend"><i style="background:#ff5d6c"></i>resistência <i style="background:#2fd58b"></i>suporte <i style="background:#f4c542"></i>pivot do dia / preço <i style="background:#4aa8ff"></i>máx. e mín. anterior · F1 e F2 são as duas zonas mais fortes do gráfico</p>
@@ -90,7 +64,14 @@ summary{cursor:pointer;font-weight:600}
     <details><summary>Todos os níveis deste tempo gráfico</summary><div class="scroll"><table id="levels"></table></div></details>
   </section>
 
-  <section class="card">
+  <section class="sec">
+    <div class="row" style="justify-content:space-between"><h2>Zonas de confluência</h2>
+      <label>Mostrar até<select id="range"><option value="1.5">±1,5 ATR diário</option><option value="3" selected>±3 ATR diário</option><option value="8">±8 ATR diário</option><option value="1e9">tudo</option></select></label></div>
+    <div class="scroll"><table id="zones"></table></div>
+    <p class="mut">Força soma os tempos gráficos e razões que se encontram na zona (só conta pernas diferentes). Linhas destacadas são as mais fortes. * = perna ainda em formação: o nível muda se o preço fizer novo extremo.</p>
+  </section>
+
+  <section class="sec">
     <h2>Levar para a plataforma</h2>
     <div class="row">
       <label>Formato<select id="fmt"><option value="ntsl">Profit (NTSL)</option><option value="pine">TradingView (Pine)</option><option value="mql">MetaTrader 5 (script)</option><option value="txt">Lista (CSV)</option></select></label>
@@ -100,7 +81,7 @@ summary{cursor:pointer;font-weight:600}
     <textarea id="code" readonly style="margin-top:8px"></textarea>
   </section>
 
-  <section class="card">
+  <section class="sec">
     <h2>Isso funciona neste ativo? Teste de reação</h2>
     <p class="mut">Para cada dia passado, monta o mapa só com dados anteriores e mede se o preço reagiu ao tocar a zona (andou a favor antes de atravessar a mesma distância). Compara com níveis sorteados perto dali. Exige arquivo intraday.</p>
     <div class="row">
@@ -112,7 +93,7 @@ summary{cursor:pointer;font-weight:600}
   </section>
 </div>
 
-<section class="card">
+<section class="sec">
   <details>
     <summary>Cálculo manual (sem arquivo)</summary>
     <p class="mut">A = início do movimento, B = fim do movimento, C = fim da correção (opcional, para projeções). Use o mesmo tick do ativo escolhido.</p>

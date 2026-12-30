@@ -17,7 +17,7 @@ function badge(g, x, y, w, h, color, text, font) {
   const t = h / 2;
   g.beginPath(); g.moveTo(x, y); g.lineTo(x + t * .7, y - t); g.lineTo(x + w - t * .7, y - t);
   g.lineTo(x + w, y); g.lineTo(x + w - t * .7, y + t); g.lineTo(x + t * .7, y + t); g.closePath();
-  g.fillStyle = '#0a0e17'; g.fill(); g.fillStyle = color + '40'; g.fill();
+  g.fillStyle = '#0e1c25'; g.fill(); g.fillStyle = color + '40'; g.fill();
   g.strokeStyle = color; g.lineWidth = 1.2; g.stroke();
   g.fillStyle = '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, x + w / 2, y + .5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -39,7 +39,7 @@ function draw(cv, o) {
   cv.width = W * dpr; cv.height = H * dpr;
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const small = W < 560, L = small ? 84 : 124, R = small ? 62 : 80, bw = small ? 64 : 88, bh = small ? 19 : 24;
-  const num = `600 ${small ? 11 : 14}px "IBM Plex Mono", monospace`, tiny = '11px "IBM Plex Mono", monospace';
+  const num = `600 ${small ? 11 : 14}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`, tiny = '11px "Barlow Semi Condensed", "Arial Narrow", sans-serif';
   const right = W - R, bottom = H - 22, step = Math.max(small ? 7 : 11, (right - L) / o.bars.length);
   const count = Math.min(o.bars.length, Math.floor((right - L - 8) / step)), first = o.bars.length - count;
   const bars = o.bars.slice(first).map(b => ({ ...b })), lb = bars[bars.length - 1];
@@ -52,7 +52,7 @@ function draw(cv, o) {
   lo -= span * .07; hi += span * .07;
   const y = p => 12 + (hi - p) / (hi - lo) * (bottom - 20), x = i => L + 6 + (i + .5) * step;
 
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d1322'); bg.addColorStop(1, '#080b13');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0f1f29'); bg.addColorStop(1, '#0b171f');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
 
   const levels = near.map(z => ({ price: z.price, zone: z, color: z.members.some(m => m.name === 'PP') ? C.piv : z.price >= o.last ? C.res : C.sup }));

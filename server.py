@@ -172,6 +172,8 @@ def make_server(bridge, port, token):
                 return self.reply(403, {"error": "host"})
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            if u.path == "/theme.css":
+                return self.reply(200, (HERE / "theme.css").read_bytes(), "text/css")
             if u.path == "/":
                 page = (HERE / "live.html").read_text("utf-8").replace("__TOKEN__", token)
                 return self.reply(200, page.encode(), "text/html")

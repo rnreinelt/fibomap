@@ -188,6 +188,7 @@ $('nl').addEventListener('change', () => { if (result) chart(); save(); });
 ['fmt', 'nz'].forEach(id => $(id).addEventListener('change', () => { exportCode(); save(); }));
 ['bdays', 'react', 'tz'].forEach(id => $(id).addEventListener('change', save));
 window.addEventListener('resize', () => result && chart());
+document.fonts && document.fonts.ready.then(() => result && chart());
 
 window.claude?.hot?.snapshot(snapshot);
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
